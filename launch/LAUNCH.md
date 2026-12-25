@@ -1,6 +1,6 @@
 # Launch kit — binlens-mcp
 
-Everything below assumes the repository lives at `https://github.com/starforge-crew/binlens-mcp`. If you publish under a different owner or name, update links in `README.md`, `pyproject.toml`, and these drafts first.
+Everything below assumes the repository lives at `https://github.com/k1yr5/binlens-mcp`. If you publish under a different owner or name, update links in `README.md`, `pyproject.toml`, and these drafts first.
 
 Pre-flight checklist:
 
@@ -29,7 +29,7 @@ Backups for Show HN: `Show HN: binlens-mcp – binary triage for coding agents o
 
 **Title:** Show HN: binlens-mcp – binary triage for coding agents over MCP
 
-**URL:** https://github.com/starforge-crew/binlens-mcp
+**URL:** https://github.com/k1yr5/binlens-mcp
 
 **Body:**
 
@@ -142,7 +142,7 @@ Codex, OpenCode, Cursor configs + a CLI (`binlens triage|strings|imports|entropy
 It's v0.1.0: a fast triage layer, not a Ghidra replacement. Roadmap is in the README.
 
 If you want your agent to stop guessing about binaries:
-⭐ https://github.com/starforge-crew/binlens-mcp
+⭐ https://github.com/k1yr5/binlens-mcp
 
 Built alongside sentinel-rt & skein. Feedback and parser edge cases welcome.
 
@@ -156,7 +156,7 @@ Built alongside sentinel-rt & skein. Feedback and parser edge cases welcome.
 
 I spend a lot of time doing the first five minutes of binary triage — `file`, `strings`, `objdump -p`, an entropy view, a YARA rule, a hexdump — and then pasting the useful bits into an LLM. Lately the LLM is the one doing the triage, so I wrapped those steps into an MCP server so agents can call them directly and get JSON back.
 
-Repo: https://github.com/starforge-crew/binlens-mcp (MIT, Python 3.10+)
+Repo: https://github.com/k1yr5/binlens-mcp (MIT, Python 3.10+)
 
 What's actually implemented (no stubs):
 
@@ -201,7 +201,7 @@ Questions for this sub: what triage facts do you always check first that aren't 
 
 Sharing a tool I built for local static triage with coding agents. It's a stdio MCP server + CLI called `binlens-mcp` (MIT, Python 3.10+, zero runtime dependencies).
 
-Repo: https://github.com/starforge-crew/binlens-mcp
+Repo: https://github.com/k1yr5/binlens-mcp
 
 **Threat model / opsec posture**
 
@@ -236,7 +236,7 @@ Registry keys: HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Updater, ...
 
 PE delay imports, Authenticode/version-resource parsing, ELF `PT_DYNAMIC`-only reconstruction, Mach-O export trie/chained fixups, hex YARA patterns, and any unpacking/emulation. High entropy is a heuristic, not a verdict. The README has the full list.
 
-If you triage real samples with it, I'm most interested in malformed-header cases (return the `code` + `details`), missing triage fields, and IOC false positives/negatives. Repo: https://github.com/starforge-crew/binlens-mcp
+If you triage real samples with it, I'm most interested in malformed-header cases (return the `code` + `details`), missing triage fields, and IOC false positives/negatives. Repo: https://github.com/k1yr5/binlens-mcp
 
 ---
 
@@ -248,7 +248,7 @@ If you triage real samples with it, I'm most interested in malformed-header case
 
 Local coding agents are getting good at reading and editing repos, but ask one to inspect a random `.exe`, `.so`, or `.dylib` and it either refuses, runs `strings | head` and guesses, or wants to upload the file somewhere. I wanted a fully local, structured way for a local model to do binary triage, so I built **binlens-mcp**.
 
-Repo: https://github.com/starforge-crew/binlens-mcp (MIT, Python 3.10+)
+Repo: https://github.com/k1yr5/binlens-mcp (MIT, Python 3.10+)
 
 **Why it fits local setups**
 
@@ -280,4 +280,4 @@ claude mcp add binlens -- binlens-mcp serve
 # or .mcp.json / codex config.toml / opencode.json / .cursor/mcp.json — snippets in README + examples/mcp/
 ```
 
-Tested with 64 stdlib unittest tests (parser fixtures generated in-repo, MCP round-trips over pipes). If you try it with a local model via any MCP client, I'd love to hear what the model does with the outputs and which tool it reaches for that's missing. A star on GitHub genuinely helps: https://github.com/starforge-crew/binlens-mcp
+Tested with 64 stdlib unittest tests (parser fixtures generated in-repo, MCP round-trips over pipes). If you try it with a local model via any MCP client, I'd love to hear what the model does with the outputs and which tool it reaches for that's missing. A star on GitHub genuinely helps: https://github.com/k1yr5/binlens-mcp

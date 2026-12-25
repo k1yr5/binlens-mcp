@@ -13,7 +13,7 @@ Thanks for wanting to make coding agents less blind to binaries. Contributions o
 ## Development setup
 
 ```bash
-git clone https://github.com/starforge-crew/binlens-mcp
+git clone https://github.com/k1yr5/binlens-mcp
 cd binlens-mcp
 python -m venv .venv
 # Windows: .venv\Scripts\activate

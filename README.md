@@ -1,6 +1,8 @@
-﻿# binlens-mcp
+# binlens-mcp
 
 > **Your agent can read code. Give it eyes for everything else.**
+
+![binlens-mcp banner](assets/banner.svg)
 
 [![CI](https://github.com/k1yr5/binlens-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/k1yr5/binlens-mcp/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
@@ -14,10 +16,10 @@
 ```text
 > why does samples/fixture_pe64.exe embed a URL? triage it, check entropy, and pull indicators.
 
-[triage]         PE Â· x86-64 Â· 64-bit Â· entry 0x140001000 Â· imphash-lite f9ade0aa... Â· 3 sections
-[imports]        KERNEL32.dll!ExitProcess Â· export FixtureEntry Â· 1 RCDATA resource
-[entropy_map]    max block entropy 2.3174 bits/byte Â· packing_suspected=false
-[ioc_extract]    https://fixture.example.com/binlens-pe Â· 203.0.113.9 Â· contact@fixture.example.com
+[triage]         PE · x86-64 · 64-bit · entry 0x140001000 · imphash-lite f9ade0aa... · 3 sections
+[imports]        KERNEL32.dll!ExitProcess · export FixtureEntry · 1 RCDATA resource
+[entropy_map]    max block entropy 2.3174 bits/byte · packing_suspected=false
+[ioc_extract]    https://fixture.example.com/binlens-pe · 203.0.113.9 · contact@fixture.example.com
 [scan_yara_lite] Embedded_URL matched at offset 0x4b0 (regex) and $wide_scheme (ascii)
 
 It's a small console PE: low-entropy sections (not packed), a single ExitProcess import,
@@ -26,7 +28,7 @@ probably fetched by a script, a second stage, or the loader. Want me to hexdump 
 diff it against another build?
 ```
 
-That transcript is reproducible with the generated fixtures â€” see [Example agent session](#example-agent-session).
+That transcript is reproducible with the generated fixtures — see [Example agent session](#example-agent-session).
 
 ## Why now
 
@@ -35,15 +37,15 @@ Two shifts make this the right moment for binlens-mcp.
 1. **Agents graduated from autocomplete to operators.** In 2026, `rea` became GitHub's #1 repository of the year with roughly **+508k stars**, the clearest signal yet that the center of gravity has moved from "write this function for me" to "run my stack for me." Agents now open PRs, debug CI, provision infrastructure, and chase incidents.
 2. **MCP became the default plug for tools.** The Model Context Protocol turned "give the agent access to X" into a small stdio server instead of a bespoke integration. There are MCP servers for browsers, databases, tickets, and logs.
 
-But the oldest, largest corpus of software â€” **compiled binaries** â€” is still mostly invisible to coding agents. They can read the source of a dependency; they cannot tell you why `updater.exe` is 4 MB, which DLLs it pulls in, where it beacons, or whether a "critical patch" is packed. They have no idea what to do with a mysterious `.bin` attached to an incident.
+But the oldest, largest corpus of software — **compiled binaries** — is still mostly invisible to coding agents. They can read the source of a dependency; they cannot tell you why `updater.exe` is 4 MB, which DLLs it pulls in, where it beacons, or whether a "critical patch" is packed. They have no idea what to do with a mysterious `.bin` attached to an incident.
 
-`binlens-mcp` closes that gap with the first-pass triage a human analyst does with `file`, `strings`, `objdump`, `ent`, `yara`, and a hex viewer open at once â€” delivered as structured JSON, byte offsets, and stable error codes an agent can actually reason about.
+`binlens-mcp` closes that gap with the first-pass triage a human analyst does with `file`, `strings`, `objdump`, `ent`, `yara`, and a hex viewer open at once — delivered as structured JSON, byte offsets, and stable error codes an agent can actually reason about.
 
 ## Requirements
 
 - Python **3.10+** (tested on 3.10, 3.12, 3.13 across Linux, macOS, and Windows)
 - No runtime dependencies. The PE, ELF, and Mach-O parsers, entropy math, IOC extraction, and YARA-lite engine use only the standard library.
-- Optional: `capstone>=5.0` for the `disasm` tool. Without it, `disasm` returns a structured `capstone_missing` error with install instructions â€” nothing else breaks.
+- Optional: `capstone>=5.0` for the `disasm` tool. Without it, `disasm` returns a structured `capstone_missing` error with install instructions — nothing else breaks.
 
 ## Install
 
@@ -115,7 +117,7 @@ args = ["serve"]
 
 ### OpenCode
 
-Merge into `opencode.json` (project) or `~/.config/opencode/opencode.json` (global) â€” also in [`examples/mcp/opencode.json`](examples/mcp/opencode.json). OpenCode 2 keeps servers under `mcp.servers`; `"protocol": "legacy"` pins the classic MCP `initialize` handshake so OpenCode skips probing for newer revisions:
+Merge into `opencode.json` (project) or `~/.config/opencode/opencode.json` (global) — also in [`examples/mcp/opencode.json`](examples/mcp/opencode.json). OpenCode 2 keeps servers under `mcp.servers`; `"protocol": "legacy"` pins the classic MCP `initialize` handshake so OpenCode skips probing for newer revisions:
 
 ```json
 {
@@ -136,7 +138,7 @@ Or let the CLI write it: `opencode mcp add binlens -- binlens-mcp serve`, then c
 
 ### Cursor
 
-Copy to `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global) â€” also in [`examples/mcp/cursor.mcp.json`](examples/mcp/cursor.mcp.json):
+Copy to `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global) — also in [`examples/mcp/cursor.mcp.json`](examples/mcp/cursor.mcp.json):
 
 ```json
 {
@@ -165,42 +167,42 @@ User
   indicators are embedded? Then pull IOCs from samples/iocs.bin and check the
   PE against examples/rules/beacon.yar.
 
-Agent â†’ triage(path="samples/fixture_pe64.exe")
+Agent → triage(path="samples/fixture_pe64.exe")
   format: PE   arch: x86-64   bits: 64   endianness: little
   entry_point: 0x140001000   file_size: 2048
   sha256: a7835723abaa9697f4fec2e7a59bf0edc2b8bc4d71362b86e4d1d24ee6e6a40a
   imphash_lite: f9ade0aa18f660a34a4fa23392e21838
-  sections: .text 0.5091 Â· .rdata 2.3174 Â· .rsrc 0.6961 (bits/byte)
+  sections: .text 0.5091 · .rdata 2.3174 · .rsrc 0.6961 (bits/byte)
   likely_packed: false
 
-Agent â†’ imports(path="samples/fixture_pe64.exe")
+Agent → imports(path="samples/fixture_pe64.exe")
   KERNEL32.dll!ExitProcess (hint 0)
   export: fixture.dll!FixtureEntry @ RVA 0x1000 (ordinal 1)
-  resources: 1 Ã— RCDATA
+  resources: 1 × RCDATA
 
-Agent â†’ entropy_map(path="samples/fixture_pe64.exe", block_size=512)
-  overall 1.6409 Â· mean 1.4308 Â· max 2.3174 bits/byte Â· high_entropy_blocks: 0
+Agent → entropy_map(path="samples/fixture_pe64.exe", block_size=512)
+  overall 1.6409 · mean 1.4308 · max 2.3174 bits/byte · high_entropy_blocks: 0
   packing_suspected: false
 
-Agent â†’ ioc_extract(path="samples/fixture_pe64.exe")
+Agent → ioc_extract(path="samples/fixture_pe64.exe")
   urls:    https://fixture.example.com/binlens-pe
   ipv4:    203.0.113.9
   domains: fixture.example.com
   emails:  contact@fixture.example.com
 
-Agent â†’ ioc_extract(path="samples/iocs.bin")
+Agent → ioc_extract(path="samples/iocs.bin")
   22 unique indicators
-  urls:    https://malware.example.org/gate.php?id=42 Â· http://198.51.100.23:8080/beacon
-           ftp://203.0.113.7/drop.bin Â· https://wide.example.net/beacon
-  ipv4:    198.51.100.23 Â· 203.0.113.7 Â· 203.0.113.99
-  domains: c2.example.net Â· example.net Â· fixture.example.com Â· malware.example.org Â· wide.example.net
+  urls:    https://malware.example.org/gate.php?id=42 · http://198.51.100.23:8080/beacon
+           ftp://203.0.113.7/drop.bin · https://wide.example.net/beacon
+  ipv4:    198.51.100.23 · 203.0.113.7 · 203.0.113.99
+  domains: c2.example.net · example.net · fixture.example.com · malware.example.org · wide.example.net
   registry: HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Updater
-            HKLM\SYSTEM\CurrentControlSet\Services\EvilSvc Â· HKLM\Software\WideFixture
-  emails:  admin@fixture.example.com Â· wide-user@example.net
-  paths:   C:\Users\Public\dropper.exe Â· D:\Temp\wide_payload.exe
-           \\fileserver\share\payload.dll Â· /usr/local/bin/beacon Â· /etc/cron.d/persistence
+            HKLM\SYSTEM\CurrentControlSet\Services\EvilSvc · HKLM\Software\WideFixture
+  emails:  admin@fixture.example.com · wide-user@example.net
+  paths:   C:\Users\Public\dropper.exe · D:\Temp\wide_payload.exe
+           \\fileserver\share\payload.dll · /usr/local/bin/beacon · /etc/cron.d/persistence
 
-Agent â†’ scan_yara_lite(path="samples/fixture_pe64.exe", rules=<examples/rules/beacon.yar>)
+Agent → scan_yara_lite(path="samples/fixture_pe64.exe", rules=<examples/rules/beacon.yar>)
   Embedded_URL        MATCH   0x4b0  $url          regex  https://fixture.example.com/binlens-pe
                               0x4b0  $wide_scheme  ascii  https://
   Pe_Console_Fixture  MATCH   0x44a  $exit         ascii  ExitProcess
@@ -209,7 +211,7 @@ Agent â†’ scan_yara_lite(path="samples/fixture_pe64.exe", rules=<examples/r
 
 Answer
   The PE is a tiny 64-bit console executable with one import (ExitProcess), one export
-  (FixtureEntry), and three low-entropy sections â€” not packed. The embedded URL/IP/email
+  (FixtureEntry), and three low-entropy sections — not packed. The embedded URL/IP/email
   are the only clear indicators, and no network APIs are imported, so the URL is likely
   fetched by a script or a second stage. The iocs.bin blob is much noisier: a C2 URL with a
   PHP gate, an FTP drop, a registry Run key, and both ASCII and UTF-16LE strings. I'd pivot
@@ -227,7 +229,7 @@ All tools return a structured JSON object. MCP `tools/call` wraps it as both `st
 | `triage` | `path` | `format`, `arch`, `bits`, `endianness`, `entry_point`, `file_size`, `hashes` (MD5/SHA1/SHA256), `imphash_lite`, overall + per-section entropy, `likely_packed` / high-entropy sections, format-specific summaries (PE subsystem/dirs/resources, ELF type/interpreter/needed libs/segments, Mach-O load commands/dylibs/universal slices). |
 | `strings` | `path`, `min_len=4`, `encoding="both"` (`ascii` \| `utf16le` \| `both`), `filter` (Python regex) | Strings with byte `offset`, `offset_hex`, `encoding`, `length`, `value`. At most 5000 results; `truncated` flag. Works on any file. |
 | `imports` | `path` | PE: imports grouped by DLL with hints/ordinals, export directory (forwarders included), resource summary. ELF: `DT_NEEDED`, `SONAME`, RPATH/RUNPATH, undefined/defined dynamic symbols, relocation counts by section and type with symbol names. Mach-O: dylibs, undefined external imports, defined external exports. |
-| `entropy_map` | `path`, `block_size=4096` (1..1048576) | Every block's offset/size/Shannon entropy (up to 4096 listed), `top_peaks` (8 highest-entropy blocks across the whole file), mean/min/max/overall entropy, `high_entropy_blocks` (â‰¥ 7.2), `packing_suspected`. Works on any non-empty file. |
+| `entropy_map` | `path`, `block_size=4096` (1..1048576) | Every block's offset/size/Shannon entropy (up to 4096 listed), `top_peaks` (8 highest-entropy blocks across the whole file), mean/min/max/overall entropy, `high_entropy_blocks` (≥ 7.2), `packing_suspected`. Works on any non-empty file. |
 | `hexdump` | `path`, `offset=0`, `length=256` (1..65536) | 16-bytes-per-line `lines` with `offset`, `offset_hex`, `hex`, `ascii`; clamped at EOF with `truncated: true`. |
 | `disasm` | `path`, `symbol_or_offset="entry"`, `count=16` (1..256) | Up to 256 decoded instructions (`address`, `address_hex`, `bytes`, `mnemonic`, `op_str`, `text`) using optional Capstone. Accepts an export symbol, `entry`, a file offset (`"0x200"` or `512`), or `"vaddr:0x..."`. Without Capstone: structured `capstone_missing` error naming the install command. |
 | `ioc_extract` | `path` | Deduplicated, sorted `urls`, `ipv4`, `domains`, `registry_keys`, `emails`, `file_paths`, plus `counts` and `total_unique`. Scans ASCII and UTF-16LE strings in any file. |
@@ -292,16 +294,16 @@ Structured JSON form (handy when an agent generates rules):
 - **ELF:** `lib:<needed soname>` for each `DT_NEEDED`, then `sym:<undefined dynamic symbol>`.
 - **Mach-O:** `lib:<dylib>` for each loaded dylib, then `sym:<undefined external symbol>`.
 
-The generated PE fixture hashes `"kernel32.exitprocess"` â†’ `f9ade0aa18f660a34a4fa23392e21838`. No imports still hashes the empty string (`d41d8cd98f00b204e9800998ecf8427e`). `imports` includes the token list (capped at 2000 tokens) so you can audit or re-implement the hash.
+The generated PE fixture hashes `"kernel32.exitprocess"` → `f9ade0aa18f660a34a4fa23392e21838`. No imports still hashes the empty string (`d41d8cd98f00b204e9800998ecf8427e`). `imports` includes the token list (capped at 2000 tokens) so you can audit or re-implement the hash.
 
 ### `diff` scoring
 
-`similarity = 0.30 Ã— header_score + 0.35 Ã— section_score + 0.35 Ã— import_score`
+`similarity = 0.30 × header_score + 0.35 × section_score + 0.35 × import_score`
 
-- `header_score`: fraction of 5 fields that match â€” `format`, `arch`, `bits`, `endianness`, `entry_point`.
+- `header_score`: fraction of 5 fields that match — `format`, `arch`, `bits`, `endianness`, `entry_point`.
 - `section_score`: Jaccard similarity of section-name sets (1.0 when both binaries have no sections).
 - `import_score`: Jaccard similarity of `imphash-lite` token sets (1.0 when both sets are empty).
-- Verdict: `identical` when SHA-256 matches; otherwise `near-identical` (â‰¥ 0.85), `similar` (â‰¥ 0.55), or `different`.
+- Verdict: `identical` when SHA-256 matches; otherwise `near-identical` (≥ 0.85), `similar` (≥ 0.55), or `different`.
 - A PE64 fixture vs its variant with one extra import scores **0.825** (`similar`): header 1.0, sections 1.0, imports 0.5. Top-level aliases `header_similarity`, `section_similarity`, `import_similarity`, and `overall_similarity` mirror the nested objects.
 
 ## CLI
@@ -369,6 +371,21 @@ $ binlens --json triage samples/garbage.bin   # global flag also works; exit cod
 
 `python -m binlens_mcp <command>` is equivalent to `binlens <command>`. `python -m binlens_mcp serve` is equivalent to `binlens-mcp serve`.
 
+## Docs and bundled rule packs
+
+| Path | What is inside |
+| --- | --- |
+| [`docs/MCP_SETUP.md`](docs/MCP_SETUP.md) | Client-by-client setup (Claude Code, Codex, OpenCode, Cursor), manual JSON-RPC smoke tests, protocol-version notes, and a troubleshooting table. |
+| [`docs/FAQ.md`](docs/FAQ.md) | Twelve questions on execution safety, supported formats, stripped binaries, Capstone, large files, the MCP transport, untrusted samples, archives, `imphash_lite` vs `pefile`, false positives, and adding tools or rules. |
+| [`docs/SHOWCASE.md`](docs/SHOWCASE.md) and [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | Four worked agent workflows (unknown executable, packed sample, IOC sweep, variant diff) plus a 45-second demo script and talk track. |
+| [`docs/COMPARISON.md`](docs/COMPARISON.md) | Honest comparison against `rea`, Ghidra headless, `objdump`/`readelf`/`pefile`, and IDA — including where each is stronger. |
+| [`docs/PITCH.md`](docs/PITCH.md) | Taglines, verified blurbs, and repository topic suggestions. |
+| [`rules/README.md`](rules/README.md) | Five scanner-neutral JSON rule packs (65 rules total: packers, crypto constants, suspicious APIs, network indicators, ransomware notes), their schema, and a mapping to `scan_yara_lite` / `binlens scan`. |
+| [`launch/LAUNCH.md`](launch/LAUNCH.md) | Show HN, X thread, Reddit drafts (r/ReverseEngineering, r/netsec, r/LocalLLaMA), and title hooks. |
+| [`CHANGELOG.md`](CHANGELOG.md), [`SECURITY.md`](SECURITY.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Release notes, vulnerability disclosure policy, and community standards. |
+
+The `rules/*.json` packs use a scanner-neutral schema (with `id`, `pattern`, `type`, `encoding`, `severity`, tags, and cluster metadata). `scan_yara_lite` consumes YARA-lite source or structured rule objects; `rules/README.md` gives the exact field mapping, case-sensitivity notes, and cluster examples for translating packs or your own rules.
+
 ## Architecture
 
 ```mermaid
@@ -380,7 +397,7 @@ flowchart LR
     HU[Human in a terminal] --> CLI[binlens CLI]
     MCP --> REG[mcp_tools registry<br/>JSON Schemas + argument validation]
     REG --> ANA
-    CLI --> ANA[Analysis layer<br/>triage Â· strings Â· imports Â· entropy_map<br/>hexdump Â· ioc_extract Â· diff Â· scan_yara_lite]
+    CLI --> ANA[Analysis layer<br/>triage · strings · imports · entropy_map<br/>hexdump · ioc_extract · diff · scan_yara_lite]
     ANA --> PE[PE / COFF parser]
     ANA --> ELF[ELF 32/64 parser]
     ANA --> MO[Mach-O thin + fat parser]
@@ -396,8 +413,8 @@ flowchart LR
 
 Design choices worth knowing:
 
-- **Parser core does no I/O.** `parse_pe`, `parse_elf`, and `parse_macho` take `bytes` and return plain dictionaries, so they are easy to fuzz and embed. Bounds checks raise `BinaryFormatError` (`invalid_pe`, `invalid_elf`, `invalid_macho`, `truncated_binary`, `unsupported_format`, `empty_file`) â€” never raw `struct.error` or `IndexError`.
-- **Streaming where it matters.** `entropy_map` streams blocks (and keeps whole-file statistics + top peaks even when it stops listing blocks after 4096), `hexdump` reads only the requested slice, and `disasm` slices at most `count Ã— 16` bytes.
+- **Parser core does no I/O.** `parse_pe`, `parse_elf`, and `parse_macho` take `bytes` and return plain dictionaries, so they are easy to fuzz and embed. Bounds checks raise `BinaryFormatError` (`invalid_pe`, `invalid_elf`, `invalid_macho`, `truncated_binary`, `unsupported_format`, `empty_file`) — never raw `struct.error` or `IndexError`.
+- **Streaming where it matters.** `entropy_map` streams blocks (and keeps whole-file statistics + top peaks even when it stops listing blocks after 4096), `hexdump` reads only the requested slice, and `disasm` slices at most `count × 16` bytes.
 - **One schema, two surfaces.** Tool handlers in `analysis.py` are shared by the CLI and MCP registry, so defaults, limits, and error codes cannot drift between them.
 - **Optional means optional.** `capstone` is imported lazily inside `disasm`; every other tool works with a bare Python install.
 
@@ -421,7 +438,7 @@ binlens is a **triage** tool, not a disassembler-first RE suite, debugger, unpac
 - **`disasm` scope.** Depends on Capstone; architecture/mode mapping covers common x86/x86-64, ARM/Thumb/ARM64, MIPS, PowerPC, RISC-V, s390x, SPARC, m68k, BPF, and LoongArch targets, and returns `unsupported_arch` or `disasm_failed` cleanly otherwise. It disassembles linearly from one seed address; it is not a control-flow-aware function dumper.
 - **IOC extraction is heuristic.** It scans printable ASCII and UTF-16LE strings, filters common file-extension TLD false positives (`.dll`, `.exe`, `.so`, `.json`, `.php`, ...), and parses URL/email hostnames explicitly so paths do not become domains. It does not defang output, validate reputation, or decode base64/UTF-32/other code pages.
 - **Output caps:** `strings` 5000 results; `entropy_map` 4096 listed blocks (stats/peaks cover the whole file); ELF dynsym imports/exports 5000 each; relocations 5000 entries; YARA-lite 1000 hits per pattern. Capped results carry `truncated` flags. Each MCP tool result is returned in one response, so very large binaries produce large results by design.
-- **Not a security boundary.** The server reads whatever path the calling agent sends, with your user's permissions. stdio only, local only â€” do not bridge it to untrusted remote callers without your own path policy.
+- **Not a security boundary.** The server reads whatever path the calling agent sends, with your user's permissions. stdio only, local only — do not bridge it to untrusted remote callers without your own path policy.
 
 ## Testing
 
@@ -432,8 +449,8 @@ pytest
 ```
 
 - **64 tests** (stdlib `unittest`; pytest-compatible), no network, no downloaded samples. `tests/fixtures/gen_fixtures.py` synthesizes valid PE32/PE32+, ELF32/ELF64 little-endian, ELF64 big-endian s390x, Mach-O 32-bit big-endian PowerPC, Mach-O 64-bit x86-64, a universal Mach-O with two slices, ASCII+UTF-16LE IOC blobs, and malformed inputs, byte by byte.
-- **Coverage:** all parsers (PE32/PE32+, ELF 32/64 and both endiannesses, thin/fat Mach-O), every analysis tool including overlapping YARA-lite matches, regex conditions, rule errors and output caps, every CLI command in human and `--json` modes, and the MCP server round-trip over real pipes (`initialize` â†’ `notifications/initialized` â†’ `ping` â†’ `tools/list` â†’ `tools/call` for all nine tools, protocol errors, tool errors, batches, parse errors).
-- **Robustness checks** truncate each fixture at many boundaries and flip bytes, requiring parsers to either succeed or raise `BinaryFormatError` â€” never leak raw exceptions.
+- **Coverage:** all parsers (PE32/PE32+, ELF 32/64 and both endiannesses, thin/fat Mach-O), every analysis tool including overlapping YARA-lite matches, regex conditions, rule errors and output caps, every CLI command in human and `--json` modes, and the MCP server round-trip over real pipes (`initialize` → `notifications/initialized` → `ping` → `tools/list` → `tools/call` for all nine tools, protocol errors, tool errors, batches, parse errors).
+- **Robustness checks** truncate each fixture at many boundaries and flip bytes, requiring parsers to either succeed or raise `BinaryFormatError` — never leak raw exceptions.
 - **`disasm`** has a deterministic fake-Capstone unit test plus an optional real-Capstone test that is skipped when the extra is not installed. The Capstone-missing path is always tested with a patched import.
 - **CI** (`.github/workflows/ci.yml`) runs the suite on Ubuntu, Windows, and macOS for Python 3.10, 3.12, and 3.13, both before and after installing optional Capstone, then smoke-tests the `binlens` and `binlens-mcp` console scripts.
 
@@ -467,14 +484,14 @@ If no Python is available on your machine, nothing here is verified; on Python 3
 - [ ] Optional richer extras kept out of core: `lief`/`pefile` cross-check tests, MCP resources for repeated samples, SARIF/JSONL export for incident notes
 - [ ] Publish to PyPI and add a `uvx` one-liner
 
-Ideas and PRs are welcome â€” see [CONTRIBUTING.md](CONTRIBUTING.md).
+Ideas and PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Related: sentinel-rt, skein
 
 binlens-mcp is built by the same crew as:
 
-- **[sentinel-rt](https://github.com/k1yr5/sentinel-rt)** â€” runtime guardrails for agents that act on real systems. Use it to bound what an agent can do; use binlens-mcp to help it understand what it is looking at.
-- **[skein](https://github.com/k1yr5/skein)** â€” reproducible, inspectable agent workflows. Pair it with binlens-mcp when binary triage needs to be a repeatable step instead of a one-off chat.
+- **[sentinel-rt](https://github.com/k1yr5/sentinel-rt)** — runtime guardrails for agents that act on real systems. Use it to bound what an agent can do; use binlens-mcp to help it understand what it is looking at.
+- **[skein](https://github.com/k1yr5/skein)** — reproducible, inspectable agent workflows. Pair it with binlens-mcp when binary triage needs to be a repeatable step instead of a one-off chat.
 
 If you are building the "agent that actually operates software" stack, these three are designed to sit side by side.
 
@@ -482,8 +499,8 @@ If you are building the "agent that actually operates software" stack, these thr
 
 If binlens-mcp saved you a VM, replaced a five-tab `file`/`strings`/`objdump`/`ent`/`yara` shuffle, or finally gave your agent an answer about that mystery binary:
 
-**â­ [Star k1yr5/binlens-mcp](https://github.com/k1yr5/binlens-mcp)**, share it with one agent builder, and open an issue with the parser or tool you want next. A star is the fastest way to fund the next fixture and the next parser.
+**⭐ [Star k1yr5/binlens-mcp](https://github.com/k1yr5/binlens-mcp)**, share it with one agent builder, and open an issue with the parser or tool you want next. A star is the fastest way to fund the next fixture and the next parser.
 
 ## License
 
-[MIT](LICENSE) Â© 2026 binlens-mcp contributors.
+[MIT](LICENSE) © 2026 binlens-mcp contributors.

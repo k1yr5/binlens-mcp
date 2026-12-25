@@ -38,11 +38,11 @@ binlens = "binlens_mcp.cli:main"
 binlens-mcp = "binlens_mcp.cli:mcp_main"
 
 [project.urls]
-Homepage = "https://github.com/starforge-crew/binlens-mcp"
-Repository = "https://github.com/starforge-crew/binlens-mcp"
-Issues = "https://github.com/starforge-crew/binlens-mcp/issues"
-"Related: sentinel-rt" = "https://github.com/starforge-crew/sentinel-rt"
-"Related: skein" = "https://github.com/starforge-crew/skein"
+Homepage = "https://github.com/k1yr5/binlens-mcp"
+Repository = "https://github.com/k1yr5/binlens-mcp"
+Issues = "https://github.com/k1yr5/binlens-mcp/issues"
+"Related: sentinel-rt" = "https://github.com/k1yr5/sentinel-rt"
+"Related: skein" = "https://github.com/k1yr5/skein"
 
 [tool.setuptools.packages.find]
 where = ["src"]
