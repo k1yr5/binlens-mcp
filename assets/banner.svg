@@ -1,150 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="bannerTitle bannerDesc">
-  <title id="bannerTitle">binlens-mcp — reverse-engineer any binary from your agent over MCP</title>
-  <desc id="bannerDesc">Dark terminal banner with the binlens-mcp lens crosshair logo, the tagline, three feature pills, and a terminal card showing a triage call on samples/dropped.exe.</desc>
-  <defs>
-    <linearGradient id="bBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#08120E"/>
-      <stop offset="0.55" stop-color="#050B09"/>
-      <stop offset="1" stop-color="#030706"/>
-    </linearGradient>
-    <radialGradient id="bGlowL" cx="18%" cy="40%" r="55%">
-      <stop offset="0" stop-color="#3DFF95" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#3DFF95" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="bGlowR" cx="84%" cy="30%" r="45%">
-      <stop offset="0" stop-color="#19C98A" stop-opacity="0.14"/>
-      <stop offset="1" stop-color="#19C98A" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="bLine" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#3DFF95" stop-opacity="0"/>
-      <stop offset="0.25" stop-color="#3DFF95" stop-opacity="0.75"/>
-      <stop offset="0.75" stop-color="#3DFF95" stop-opacity="0.75"/>
-      <stop offset="1" stop-color="#3DFF95" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="bLens" cx="36%" cy="32%" r="72%">
-      <stop offset="0" stop-color="#B9FFDB" stop-opacity="0.6"/>
-      <stop offset="0.4" stop-color="#1F8A5E" stop-opacity="0.5"/>
-      <stop offset="1" stop-color="#03100B" stop-opacity="0.96"/>
-    </radialGradient>
-    <linearGradient id="bRing" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#D2FFE9"/>
-      <stop offset="0.5" stop-color="#3DFF95"/>
-      <stop offset="1" stop-color="#0C8F5A"/>
-    </linearGradient>
-    <pattern id="bGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#3DFF95" stroke-opacity="0.055" stroke-width="1"/>
-    </pattern>
-    <pattern id="bScan" width="4" height="4" patternUnits="userSpaceOnUse">
-      <rect width="4" height="1" fill="#FFFFFF" fill-opacity="0.022"/>
-    </pattern>
-    <filter id="bShadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.55"/>
-    </filter>
-    <clipPath id="bClip">
-      <rect width="1280" height="320" rx="0"/>
-    </clipPath>
-    <clipPath id="bTermClip">
-      <rect x="776" y="44" width="460" height="232" rx="14"/>
-    </clipPath>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="bl-title bl-desc">
+  <title id="bl-title">binlens-mcp</title>
+  <desc id="bl-desc">Minimal flat dark banner for binlens-mcp with wordmark, tagline, install command, and a real triage output excerpt from fixture_pe64.exe.</desc>
 
-    <!-- Reusable lens mark (512-unit design, scaled by the caller) -->
-    <g id="bMark">
-      <rect x="8" y="8" width="496" height="496" rx="108" fill="#07120D" stroke="#1B4333" stroke-width="4"/>
-      <circle cx="256" cy="256" r="180" fill="#3DFF95" fill-opacity="0.07"/>
-      <g fill="none" stroke="#3DFF95" stroke-opacity="0.6" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M56 118 V84 Q56 56 84 56 H118"/>
-        <path d="M394 56 H428 Q456 56 456 84 V118"/>
-        <path d="M456 394 V428 Q456 456 428 456 H394"/>
-        <path d="M118 456 H84 Q56 456 56 428 V394"/>
-      </g>
-      <g stroke="#3DFF95" stroke-width="10" stroke-linecap="round">
-        <line x1="62" y1="256" x2="140" y2="256"/>
-        <line x1="372" y1="256" x2="450" y2="256"/>
-        <line x1="256" y1="62" x2="256" y2="140"/>
-        <line x1="256" y1="372" x2="256" y2="450"/>
-      </g>
-      <circle cx="256" cy="256" r="146" fill="none" stroke="#3DFF95" stroke-opacity="0.35" stroke-width="5" stroke-dasharray="6 20" stroke-linecap="round"/>
-      <circle cx="256" cy="256" r="92" fill="#06120D" stroke="url(#bRing)" stroke-width="16"/>
-      <circle cx="256" cy="256" r="72" fill="url(#bLens)" stroke="#0E9E63" stroke-width="4"/>
-      <g stroke="#3DFF95" stroke-opacity="0.75" stroke-width="5" stroke-linecap="round">
-        <line x1="256" y1="180" x2="256" y2="222"/>
-        <line x1="256" y1="290" x2="256" y2="332"/>
-        <line x1="180" y1="256" x2="222" y2="256"/>
-        <line x1="290" y1="256" x2="332" y2="256"/>
-      </g>
-      <circle cx="256" cy="256" r="16" fill="none" stroke="#3DFF95" stroke-opacity="0.8" stroke-width="4"/>
-      <path d="M206 236 A54 54 0 0 1 244 202" fill="none" stroke="#E9FFF4" stroke-opacity="0.9" stroke-width="11" stroke-linecap="round"/>
-      <circle cx="256" cy="256" r="10" fill="#C8FFE1"/>
-    </g>
-  </defs>
+  <!-- Flat matte dark graphite card -->
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="6" fill="#111214" stroke="#272A30" stroke-width="1"/>
 
-  <g clip-path="url(#bClip)">
-    <!-- Backdrop -->
-    <rect width="1280" height="320" fill="url(#bBg)"/>
-    <rect width="1280" height="320" fill="url(#bGrid)"/>
-    <rect width="1280" height="320" fill="url(#bGlowL)"/>
-    <rect width="1280" height="320" fill="url(#bGlowR)"/>
-    <rect width="1280" height="320" fill="url(#bScan)"/>
-    <rect x="0" y="0" width="1280" height="2" fill="url(#bLine)"/>
-    <rect x="0" y="318" width="1280" height="2" fill="url(#bLine)" opacity="0.6"/>
+  <!-- Left column -->
+  <g transform="translate(64, 58)">
+    <!-- Minimal flat geometric mark: [0x] hex aperture -->
+    <rect x="0" y="0" width="44" height="44" rx="5" fill="#1A1C20" stroke="#32363E" stroke-width="1.2"/>
+    <path d="M16 12 H11 V32 H16 M28 12 H33 V32 H28" fill="none" stroke="#E8EAEE" stroke-width="2.4" stroke-linecap="square"/>
+    <circle cx="22" cy="22" r="3.5" fill="#D99B38"/>
 
-    <!-- Logo mark -->
-    <g transform="translate(48 74) scale(0.335)" filter="url(#bShadow)">
-      <use href="#bMark"/>
-    </g>
+    <text x="60" y="34" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="38" font-weight="700" letter-spacing="-1.2" fill="#ECEFF4">binlens-mcp</text>
 
-    <!-- Wordmark -->
-    <text x="242" y="146" font-family="ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', 'Liberation Mono', Menlo, monospace" font-size="74" font-weight="800" letter-spacing="-2">
-      <tspan fill="#EDFFF5">binlens</tspan><tspan fill="#3DFF95">-mcp</tspan>
+    <text x="0" y="96" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="500" letter-spacing="-0.3" fill="#D1D6DE">Your agent can read code. Give it eyes for binaries.</text>
+    <text x="0" y="126" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="400" fill="#8A919E">Pure-Python MCP server and CLI for static PE, ELF and Mach-O triage. Read-only, offline, zero core deps.</text>
+
+    <!-- Plain CLI block -->
+    <rect x="0" y="156" width="246" height="40" rx="4" fill="#0B0C0E" stroke="#272A30" stroke-width="1"/>
+    <text x="14" y="181" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="13.5" fill="#ECEFF4">
+      <tspan fill="#D99B38">$</tspan><tspan dx="8">pip install binlens-mcp</tspan>
     </text>
-    <rect x="246" y="160" width="72" height="4" rx="2" fill="#3DFF95"/>
-    <circle cx="330" cy="162" r="4" fill="#3DFF95" fill-opacity="0.55"/>
-    <circle cx="344" cy="162" r="4" fill="#3DFF95" fill-opacity="0.25"/>
+    <text x="268" y="181" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="12" fill="#6F7682">PE · ELF · Mach-O · MIT</text>
+  </g>
 
-    <!-- Tagline -->
-    <text x="246" y="196" fill="#B5CEC0" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="500">Reverse-engineer any binary from your agent over MCP.</text>
+  <!-- Vertical divider -->
+  <line x1="744" y1="48" x2="744" y2="272" stroke="#23262C" stroke-width="1"/>
 
-    <!-- Feature pills -->
-    <g font-family="ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Liberation Mono', Menlo, monospace" font-size="13" font-weight="600">
-      <rect x="246" y="218" width="150" height="32" rx="16" fill="#3DFF95" fill-opacity="0.12" stroke="#3DFF95" stroke-opacity="0.5" stroke-width="1.2"/>
-      <text x="321" y="239" text-anchor="middle" fill="#B9FFD9">pure Python stdlib</text>
+  <!-- Right column: verbatim triage output excerpt from README -->
+  <g transform="translate(784, 58)" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace">
+    <text x="0" y="4" font-size="11.5" font-weight="600" fill="#8A919E">BINLENS TRIAGE · samples/fixture_pe64.exe</text>
+    <line x1="0" y1="18" x2="432" y2="18" stroke="#272A30" stroke-width="1"/>
 
-      <rect x="406" y="218" width="142" height="32" rx="16" fill="#0E1A15" stroke="#2A5540" stroke-width="1.2"/>
-      <text x="477" y="239" text-anchor="middle" fill="#D7EFE2">PE · ELF · Mach-O</text>
+    <g font-size="12.5">
+      <text x="0" y="48" fill="#6F7682">format</text>
+      <text x="128" y="48" fill="#ECEFF4">PE · x86-64 · 64-bit</text>
 
-      <rect x="558" y="218" width="118" height="32" rx="16" fill="#0E1A15" stroke="#2A5540" stroke-width="1.2"/>
-      <text x="617" y="239" text-anchor="middle" fill="#D7EFE2">9 MCP tools</text>
+      <text x="0" y="76" fill="#6F7682">entry</text>
+      <text x="128" y="76" fill="#ECEFF4">0x140001000  (3 sections)</text>
 
-      <rect x="686" y="218" width="62" height="32" rx="16" fill="#0E1A15" stroke="#2A5540" stroke-width="1.2"/>
-      <text x="717" y="239" text-anchor="middle" fill="#D7EFE2">CLI</text>
-    </g>
+      <text x="0" y="104" fill="#6F7682">imphash-lite</text>
+      <text x="128" y="104" fill="#9FA6B2">f9ade0aa... · KERNEL32!ExitProcess</text>
 
-    <!-- Terminal card -->
-    <g filter="url(#bShadow)">
-      <rect x="776" y="44" width="460" height="232" rx="14" fill="#08110E" stroke="#1E4433" stroke-width="1.5"/>
-    </g>
-    <g clip-path="url(#bTermClip)">
-      <rect x="776" y="44" width="460" height="30" fill="#0C1814"/>
-      <rect x="776" y="44" width="460" height="232" fill="url(#bScan)" opacity="0.7"/>
-    </g>
-    <line x1="776" y1="74" x2="1236" y2="74" stroke="#173326" stroke-width="1"/>
-    <circle cx="794" cy="59" r="5" fill="#FF5F57"/>
-    <circle cx="810" cy="59" r="5" fill="#FEBC2E"/>
-    <circle cx="826" cy="59" r="5" fill="#28C840"/>
-    <text x="1012" y="63" text-anchor="middle" fill="#6E8C7D" font-family="ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Liberation Mono', Menlo, monospace" font-size="12">binlens-mcp · MCP stdio</text>
+      <text x="0" y="132" fill="#6F7682">max entropy</text>
+      <text x="128" y="132" fill="#D99B38">2.3174 bits/byte</text>
 
-    <!-- Terminal body: real triage field names -->
-    <g font-family="ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', 'Liberation Mono', Menlo, monospace" font-size="14">
-      <text x="794" y="98"><tspan fill="#3DFF95" font-weight="700">agent ▸</tspan><tspan fill="#E9FFF3"> triage(</tspan><tspan fill="#8FF0BD">"samples/dropped.exe"</tspan><tspan fill="#E9FFF3">)</tspan></text>
+      <text x="0" y="160" fill="#6F7682">packed</text>
+      <text x="128" y="160" fill="#ECEFF4">false</text>
 
-      <text x="810" y="121"><tspan fill="#7B9A8B">format</tspan><tspan fill="#D9F2E4" x="946">PE · x86-64 · 64-bit</tspan></text>
-      <text x="810" y="142"><tspan fill="#7B9A8B">entry_point</tspan><tspan fill="#D9F2E4" x="946">0x1400012a0</tspan></text>
-      <text x="810" y="163"><tspan fill="#7B9A8B">overall_entropy</tspan><tspan fill="#3DFF95" x="946" font-weight="700">7.6431</tspan></text>
-      <text x="810" y="184"><tspan fill="#7B9A8B">likely_packed</tspan><tspan fill="#FFC857" x="946" font-weight="700">true</tspan></text>
-      <text x="810" y="205"><tspan fill="#7B9A8B">imphash_lite</tspan><tspan fill="#D9F2E4" x="946">2f6c9a0e…41d0</tspan></text>
-      <text x="810" y="226"><tspan fill="#7B9A8B">sections</tspan><tspan fill="#D9F2E4" x="946">.text .rdata .data .rsrc</tspan></text>
+      <text x="0" y="188" fill="#6F7682">ioc_extract</text>
+      <text x="128" y="188" fill="#9FA6B2">203.0.113.9 · contact@fixture.example.com</text>
 
-      <text x="794" y="256"><tspan fill="#3DFF95" font-weight="700">next ▸</tspan><tspan fill="#8FF0BD"> entropy_map · strings · ioc_extract</tspan><tspan fill="#3DFF95">▌</tspan></text>
+      <text x="0" y="216" fill="#6F7682">yara_lite</text>
+      <text x="128" y="216" fill="#ECEFF4">Embedded_URL @ 0x4b0</text>
     </g>
   </g>
 </svg>

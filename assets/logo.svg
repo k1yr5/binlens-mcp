@@ -1,89 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="logoTitle logoDesc">
-  <title id="logoTitle">binlens-mcp logo</title>
-  <desc id="logoDesc">A green crosshair reticle over a camera lens on a dark terminal tile.</desc>
-  <defs>
-    <linearGradient id="logoBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0C1814"/>
-      <stop offset="1" stop-color="#040807"/>
-    </linearGradient>
-    <radialGradient id="logoGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#3DFF95" stop-opacity="0.30"/>
-      <stop offset="0.55" stop-color="#3DFF95" stop-opacity="0.07"/>
-      <stop offset="1" stop-color="#3DFF95" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="logoGlass" cx="36%" cy="32%" r="72%">
-      <stop offset="0" stop-color="#B9FFDB" stop-opacity="0.62"/>
-      <stop offset="0.38" stop-color="#1F8A5E" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#03100B" stop-opacity="0.96"/>
-    </radialGradient>
-    <linearGradient id="logoRing" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#D2FFE9"/>
-      <stop offset="0.48" stop-color="#3DFF95"/>
-      <stop offset="1" stop-color="#0C8F5A"/>
-    </linearGradient>
-    <pattern id="logoScan" width="4" height="4" patternUnits="userSpaceOnUse">
-      <rect width="4" height="1.4" fill="#FFFFFF" fill-opacity="0.03"/>
-    </pattern>
-    <clipPath id="logoClip">
-      <rect x="8" y="8" width="496" height="496" rx="108"/>
-    </clipPath>
-    <filter id="logoBlur" x="-80%" y="-80%" width="260%" height="260%">
-      <feGaussianBlur stdDeviation="7"/>
-    </filter>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="bl-logo-title bl-logo-desc">
+  <title id="bl-logo-title">binlens-mcp</title>
+  <desc id="bl-logo-desc">Flat square binlens-mcp logo with a bracket aperture mark on matte graphite background.</desc>
 
-  <!-- Tile -->
-  <rect x="8" y="8" width="496" height="496" rx="108" fill="url(#logoBg)"/>
-  <g clip-path="url(#logoClip)">
-    <circle cx="256" cy="256" r="250" fill="url(#logoGlow)"/>
-    <rect x="8" y="8" width="496" height="496" fill="url(#logoScan)"/>
-  </g>
-  <rect x="9" y="9" width="494" height="494" rx="107" fill="none" stroke="#1B4333" stroke-width="2"/>
+  <rect x="0.5" y="0.5" width="511" height="511" rx="8" fill="#111214" stroke="#272A30" stroke-width="1"/>
 
-  <!-- Viewfinder corner brackets -->
-  <g fill="none" stroke="#3DFF95" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M56 118 V84 Q56 56 84 56 H118"/>
-    <path d="M394 56 H428 Q456 56 456 84 V118"/>
-    <path d="M456 394 V428 Q456 456 428 456 H394"/>
-    <path d="M118 456 H84 Q56 456 56 428 V394"/>
+  <g transform="translate(156, 84)">
+    <rect x="0" y="0" width="200" height="200" rx="20" fill="#1A1C20" stroke="#32363E" stroke-width="2"/>
+    <path d="M74 54 H50 V146 H74 M126 54 H150 V146 H126" fill="none" stroke="#ECEFF4" stroke-width="10" stroke-linecap="square"/>
+    <circle cx="100" cy="100" r="15" fill="#D99B38"/>
   </g>
 
-  <!-- Crosshair arms with center gap -->
-  <g stroke="#3DFF95" stroke-width="6" stroke-linecap="round">
-    <line x1="62" y1="256" x2="140" y2="256"/>
-    <line x1="372" y1="256" x2="450" y2="256"/>
-    <line x1="256" y1="62" x2="256" y2="140"/>
-    <line x1="256" y1="372" x2="256" y2="450"/>
-  </g>
-  <g stroke="#3DFF95" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round">
-    <line x1="88" y1="242" x2="88" y2="270"/>
-    <line x1="424" y1="242" x2="424" y2="270"/>
-    <line x1="242" y1="88" x2="270" y2="88"/>
-    <line x1="242" y1="424" x2="270" y2="424"/>
-  </g>
-
-  <!-- Dashed range ring -->
-  <circle cx="256" cy="256" r="146" fill="none" stroke="#3DFF95" stroke-opacity="0.34" stroke-width="2.5" stroke-dasharray="3 11" stroke-linecap="round"/>
-
-  <!-- Lens -->
-  <circle cx="256" cy="256" r="92" fill="#06120D" stroke="url(#logoRing)" stroke-width="11"/>
-  <circle cx="256" cy="256" r="72" fill="url(#logoGlass)" stroke="#0E9E63" stroke-width="2.5"/>
-  <!-- Inner guide arcs -->
-  <g fill="none" stroke="#3DFF95" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round">
-    <path d="M204 216 A68 68 0 0 1 244 192"/>
-    <path d="M308 296 A68 68 0 0 1 268 320"/>
-  </g>
-  <!-- Retina reticle -->
-  <g stroke="#3DFF95" stroke-opacity="0.75" stroke-width="2.5" stroke-linecap="round">
-    <line x1="256" y1="180" x2="256" y2="222"/>
-    <line x1="256" y1="290" x2="256" y2="332"/>
-    <line x1="180" y1="256" x2="222" y2="256"/>
-    <line x1="290" y1="256" x2="332" y2="256"/>
-  </g>
-  <circle cx="256" cy="256" r="15" fill="none" stroke="#3DFF95" stroke-opacity="0.8" stroke-width="2.5"/>
-  <!-- Glint -->
-  <path d="M206 236 A54 54 0 0 1 244 202" fill="none" stroke="#E9FFF4" stroke-opacity="0.9" stroke-width="7" stroke-linecap="round"/>
-  <!-- Hot center -->
-  <circle cx="256" cy="256" r="7.5" fill="#3DFF95" filter="url(#logoBlur)" opacity="0.9"/>
-  <circle cx="256" cy="256" r="6.5" fill="#C8FFE1"/>
+  <text x="256" y="366" text-anchor="middle" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="52" font-weight="700" letter-spacing="-1.6" fill="#ECEFF4">binlens-mcp</text>
+  <text x="256" y="408" text-anchor="middle" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#8A919E">Static binary triage over MCP and CLI.</text>
 </svg>
