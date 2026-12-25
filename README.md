@@ -8,7 +8,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio%20%7C%202024--11--05-6f42c1)](#30-second-mcp-setup)
 [![Core dependencies: 0](https://img.shields.io/badge/core%20dependencies-0-success)](#requirements)
-[![Tests: 64 passing](https://img.shields.io/badge/tests-64%20passing-brightgreen)](#testing)
+[![Tests: 79 passing](https://img.shields.io/badge/tests-79%20passing-brightgreen)](#testing)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **binlens-mcp** is a zero-dependency Model Context Protocol server and CLI that lets a coding agent triage PE, ELF, and Mach-O binaries from inside the editor or terminal it already lives in. One command exposes structured tools for headers, sections, entropy, hashes, imports/exports, strings, IOCs, diffs, hexdumps, YARA-lite scans, and (with optional Capstone) disassembly. Everything runs locally on the file you point it at. No daemon, no API key, no upload.
@@ -227,9 +227,9 @@ All tools return a structured JSON object. MCP `tools/call` wraps it as both `st
 | Tool | Arguments | What it returns |
 | --- | --- | --- |
 | `triage` | `path` | `format`, `arch`, `bits`, `endianness`, `entry_point`, `file_size`, `hashes` (MD5/SHA1/SHA256), `imphash_lite`, overall + per-section entropy, `likely_packed` / high-entropy sections, format-specific summaries (PE subsystem/dirs/resources, ELF type/interpreter/needed libs/segments, Mach-O load commands/dylibs/universal slices). |
-| `strings` | `path`, `min_len=4`, `encoding="both"` (`ascii` \| `utf16le` \| `both`), `filter` (Python regex) | Strings with byte `offset`, `offset_hex`, `encoding`, `length`, `value`. At most 5000 results; `truncated` flag. Works on any file. |
+| `strings` | `path`, `min_len=4`, `encoding="both"` (`ascii` \| `utf16le` \| `both`), `filter` (safe Python regex) | Strings with byte `offset`, `offset_hex`, `encoding`, `length`, `value` (values capped at 4096 chars with `value_truncated`). At most 5000 results; `truncated` flag. Unsafe/backtracking filters are rejected with `invalid_argument`. Works on any file. |
 | `imports` | `path` | PE: imports grouped by DLL with hints/ordinals, export directory (forwarders included), resource summary. ELF: `DT_NEEDED`, `SONAME`, RPATH/RUNPATH, undefined/defined dynamic symbols, relocation counts by section and type with symbol names. Mach-O: dylibs, undefined external imports, defined external exports. |
-| `entropy_map` | `path`, `block_size=4096` (1..1048576) | Every block's offset/size/Shannon entropy (up to 4096 listed), `top_peaks` (8 highest-entropy blocks across the whole file), mean/min/max/overall entropy, `high_entropy_blocks` (≥ 7.2), `packing_suspected`. Works on any non-empty file. |
+| `entropy_map` | `path`, `block_size=4096` (64..1048576) | Every block's offset/size/Shannon entropy (up to 4096 listed), `top_peaks` (8 highest-entropy blocks across the whole file), mean/min/max/overall entropy, `high_entropy_blocks` (≥ 7.2), `packing_suspected`. Works on any non-empty file. |
 | `hexdump` | `path`, `offset=0`, `length=256` (1..65536) | 16-bytes-per-line `lines` with `offset`, `offset_hex`, `hex`, `ascii`; clamped at EOF with `truncated: true`. |
 | `disasm` | `path`, `symbol_or_offset="entry"`, `count=16` (1..256) | Up to 256 decoded instructions (`address`, `address_hex`, `bytes`, `mnemonic`, `op_str`, `text`) using optional Capstone. Accepts an export symbol, `entry`, a file offset (`"0x200"` or `512`), or `"vaddr:0x..."`. Without Capstone: structured `capstone_missing` error naming the install command. |
 | `ioc_extract` | `path` | Deduplicated, sorted `urls`, `ipv4`, `domains`, `registry_keys`, `emails`, `file_paths`, plus `counts` and `total_unique`. Scans ASCII and UTF-16LE strings in any file. |
@@ -281,7 +281,7 @@ Structured JSON form (handy when an agent generates rules):
 ```
 
 - **String patterns:** UTF-8/ASCII by default; modifiers `nocase`, `ascii`, `wide`/`utf16le`, `ascii: false` + `wide: true` for UTF-16LE only. Literal searches report overlapping matches and `matched` shows the original-case text.
-- **Regex patterns:** Python `re` syntax on a latin-1 view of the file (so character offsets equal byte offsets). Flags `i`/`m`/`s` or fields `nocase`, `multiline`, `dotall`. Patterns that match the empty string are rejected. `wide` is not supported on regex patterns.
+- **Regex patterns:** Python `re` syntax on a latin-1 view of the first 16 MiB of the file (so character offsets equal byte offsets; `regex_scan_truncated` warns when a larger file was cut). Flags `i`/`m`/`s` or fields `nocase`, `multiline`, `dotall`. Patterns that match the empty string are rejected. `wide` is not supported on regex patterns. To prevent catastrophic backtracking, patterns are rejected with `invalid_argument` when they contain backreferences, a repeated group containing a quantifier or alternation (`(a+)+`, `(a|aa)+`), adjacent overlapping heavy quantifiers (`a+a+`, `.*.*`), repetition counts above 1024, or more than 2048 characters; compiler `RecursionError`/`OverflowError` is converted to the same structured error. The same checks apply to `strings` filters.
 - **Conditions:** `any of them`, `all of them`, `none of them`, `N of them`, `$id` references, `and`, `or`, `not`, parentheses, `true`, `false`. Duplicate rule names, duplicate pattern ids, unknown references, and malformed rules fail with `invalid_argument` naming the rule.
 - **Inputs accepted:** DSL text, a single rule object, an array of rule objects, or a JSON string containing one of those. In structured rules, `strings`/`patterns` may be a list (`{"id","type","value",...}`) or a mapping (`{"$a": "literal", "$b": {"regex": "..."}}`); `{ "name": "X", "regex": "..." }` is shorthand for a single pattern.
 - **Limits:** 1000 rules, 512 patterns per rule, 1000 hits per pattern (`truncated: true` on the rule when capped).
@@ -437,7 +437,7 @@ binlens is a **triage** tool, not a disassembler-first RE suite, debugger, unpac
 - **YARA-lite is not YARA.** There are no hex byte patterns, modules, `filesize`/`pe` sections, `at`/`in` constraints, or includes. Regex uses Python `re` semantics on a latin-1 view; a hostile regex can be slow, so only feed rules you trust.
 - **`disasm` scope.** Depends on Capstone; architecture/mode mapping covers common x86/x86-64, ARM/Thumb/ARM64, MIPS, PowerPC, RISC-V, s390x, SPARC, m68k, BPF, and LoongArch targets, and returns `unsupported_arch` or `disasm_failed` cleanly otherwise. It disassembles linearly from one seed address; it is not a control-flow-aware function dumper.
 - **IOC extraction is heuristic.** It scans printable ASCII and UTF-16LE strings, filters common file-extension TLD false positives (`.dll`, `.exe`, `.so`, `.json`, `.php`, ...), and parses URL/email hostnames explicitly so paths do not become domains. It does not defang output, validate reputation, or decode base64/UTF-32/other code pages.
-- **Output caps:** `strings` 5000 results; `entropy_map` 4096 listed blocks (stats/peaks cover the whole file); ELF dynsym imports/exports 5000 each; relocations 5000 entries; YARA-lite 1000 hits per pattern. Capped results carry `truncated` flags. Each MCP tool result is returned in one response, so very large binaries produce large results by design.
+- **Output caps and parser limits:** `strings` returns at most 5000 results and 4096 chars per value, and bounds scanned candidates (100k candidates / 4M chars); `ioc_extract` inspects at most 4096 chars per string and 50k candidates (`truncated` flag); `entropy_map` lists 4096 blocks (stats/peaks cover the whole file); ELF dynsym imports/exports 5000 each; relocations 5000 entries; YARA-lite 1000 hits per pattern. Parser amplification guards cap PE imports at 4096 functions / 512 descriptors per file (structured `import_limit_exceeded`), bound per-file section/segment entropy hashing to 16 MiB with caching and `entropy_sampled`/`entropy_skipped` flags, cap ELF/Mach-O section tables at 4096, and cap Mach-O symbol scanning at 200k entries plus 128 recorded load commands (`load_commands_truncated`). Capped results carry `truncated` flags. Each MCP tool result is returned in one response, so very large binaries produce bounded results by design.
 - **Not a security boundary.** The server reads whatever path the calling agent sends, with your user's permissions. stdio only, local only — do not bridge it to untrusted remote callers without your own path policy.
 
 ## Testing
@@ -448,7 +448,7 @@ python -m unittest discover -s tests -v
 pytest
 ```
 
-- **64 tests** (stdlib `unittest`; pytest-compatible), no network, no downloaded samples. `tests/fixtures/gen_fixtures.py` synthesizes valid PE32/PE32+, ELF32/ELF64 little-endian, ELF64 big-endian s390x, Mach-O 32-bit big-endian PowerPC, Mach-O 64-bit x86-64, a universal Mach-O with two slices, ASCII+UTF-16LE IOC blobs, and malformed inputs, byte by byte.
+- **79 tests** (stdlib `unittest`; pytest-compatible), no network, no downloaded samples. `tests/fixtures/gen_fixtures.py` synthesizes valid PE32/PE32+, ELF32/ELF64 little-endian, ELF64 big-endian s390x, Mach-O 32-bit big-endian PowerPC, Mach-O 64-bit x86-64, a universal Mach-O with two slices, ASCII+UTF-16LE IOC blobs, and malformed inputs, byte by byte. `tests/test_hardening.py` adds regression tests for regex backtracking/parser bombs, malformed JSON-RPC lines and strict JSON, NUL paths, PE import bombs, overlapping-section entropy budgets, Mach-O symbol/load-command caps, and large-input bounds.
 - **Coverage:** all parsers (PE32/PE32+, ELF 32/64 and both endiannesses, thin/fat Mach-O), every analysis tool including overlapping YARA-lite matches, regex conditions, rule errors and output caps, every CLI command in human and `--json` modes, and the MCP server round-trip over real pipes (`initialize` → `notifications/initialized` → `ping` → `tools/list` → `tools/call` for all nine tools, protocol errors, tool errors, batches, parse errors).
 - **Robustness checks** truncate each fixture at many boundaries and flip bytes, requiring parsers to either succeed or raise `BinaryFormatError` — never leak raw exceptions.
 - **`disasm`** has a deterministic fake-Capstone unit test plus an optional real-Capstone test that is skipped when the extra is not installed. The Capstone-missing path is always tested with a patched import.
@@ -472,7 +472,7 @@ If no Python is available on your machine, nothing here is verified; on Python 3
 - [x] MCP stdio server (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, batches, protocol-version echo/fallback)
 - [x] Nine tools: `triage`, `strings`, `imports`, `entropy_map`, `hexdump`, `disasm`, `ioc_extract`, `diff`, `scan_yara_lite`
 - [x] CLI with human tables and `--json` on every command
-- [x] Synthesized cross-platform fixtures, 64-test unittest suite, CI matrix, example configs and demo script
+- [x] Synthesized cross-platform fixtures, 79-test unittest suite, CI matrix, example configs and demo script
 
 **Next**
 

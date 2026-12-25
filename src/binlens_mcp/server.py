@@ -4,11 +4,18 @@ Implements the MCP ``initialize`` handshake, ``notifications/initialized``,
 ``ping``, ``tools/list``, and ``tools/call``. The server echoes the client's
 requested protocol version when one is supplied and otherwise falls back to
 ``2024-11-05``. Protocol messages go to stdout; diagnostics go to stderr.
+
+Malformed lines (invalid UTF-8/JSON, oversized integers, deeply nested JSON,
+non-standard NaN/Infinity tokens, lone surrogates) never terminate the server:
+each gets a JSON-RPC parse/invalid-request error and the loop keeps serving.
+Outgoing JSON is strict RFC 8259 (``allow_nan=False``, ASCII escapes for any
+non-ASCII or lone-surrogate strings).
 """
 
 from __future__ import annotations
 
 import json
+import math
 import sys
 import traceback
 from typing import Any, BinaryIO, TextIO
@@ -19,6 +26,7 @@ from .mcp_tools import TOOL_HANDLERS, UnknownToolError, call_tool, list_tools
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "binlens-mcp"
+MAX_JSON_LINE_BYTES = 64 * 1024 * 1024
 SERVER_INSTRUCTIONS = (
     "binlens-mcp gives coding agents static binary triage for PE, ELF, and Mach-O files. "
     "Start with triage(path), then use strings, imports, entropy_map, ioc_extract, diff, "
@@ -39,7 +47,27 @@ def _result_response(request_id: Any, result: dict[str, Any]) -> dict[str, Any]:
 
 
 def _valid_id(value: Any) -> bool:
-    return value is None or isinstance(value, str) or (isinstance(value, (int, float)) and not isinstance(value, bool))
+    if value is None or isinstance(value, str):
+        return True
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    if isinstance(value, float):
+        return math.isfinite(value)
+    return False
+
+
+def _reject_json_constant(token: str) -> Any:
+    raise ValueError(f"non-standard JSON constant {token}")
+
+
+def _strict_dumps(value: Any, *, indent: int | None = None) -> str:
+    """Serialize strict JSON; non-finite floats and lone surrogates are safe."""
+
+    if indent is None:
+        return json.dumps(value, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+    return json.dumps(value, ensure_ascii=True, allow_nan=False, indent=indent)
 
 
 class MCPServer:
@@ -69,6 +97,25 @@ class MCPServer:
         }
         return result, None
 
+    def _tool_result(self, request_id: Any, payload: dict[str, Any], *, is_error: bool) -> dict[str, Any]:
+        try:
+            text = json.dumps(payload, ensure_ascii=True, allow_nan=False, indent=2)
+        except (TypeError, ValueError) as exc:
+            return _error_response(
+                request_id,
+                -32603,
+                "Internal error: tool result was not JSON-serialisable",
+                data={"detail": str(exc)},
+            )
+        return _result_response(
+            request_id,
+            {
+                "content": [{"type": "text", "text": text}],
+                "structuredContent": payload,
+                "isError": is_error,
+            },
+        )
+
     def _call_tool_result(self, request_id: Any, params: Any) -> dict[str, Any]:
         if not isinstance(params, dict):
             return _error_response(request_id, -32602, "Invalid params: tools/call expects an object")
@@ -87,15 +134,7 @@ class MCPServer:
         except UnknownToolError as exc:
             return _error_response(request_id, -32602, exc.message, data=exc.to_dict())
         except BinLensError as exc:
-            error_payload = {"error": exc.to_dict()}
-            return _result_response(
-                request_id,
-                {
-                    "content": [{"type": "text", "text": json.dumps(error_payload, ensure_ascii=False, indent=2)}],
-                    "structuredContent": error_payload,
-                    "isError": True,
-                },
-            )
+            return self._tool_result(request_id, {"error": exc.to_dict()}, is_error=True)
         except Exception as exc:  # pragma: no cover - defensive boundary
             traceback.print_exc(file=sys.stderr)
             return _error_response(
@@ -104,15 +143,7 @@ class MCPServer:
                 f"Internal error while executing tool '{name}'",
                 data={"detail": str(exc)},
             )
-        text = json.dumps(payload, ensure_ascii=False, indent=2)
-        return _result_response(
-            request_id,
-            {
-                "content": [{"type": "text", "text": text}],
-                "structuredContent": payload,
-                "isError": False,
-            },
-        )
+        return self._tool_result(request_id, payload, is_error=False)
 
     def handle_message(self, message: Any) -> dict[str, Any] | None:
         """Handle one decoded JSON-RPC message; return a response or None for notifications."""
@@ -122,7 +153,7 @@ class MCPServer:
         has_id = "id" in message
         request_id = message.get("id")
         if has_id and not _valid_id(request_id):
-            return _error_response(None, -32600, "Invalid Request: 'id' must be a string, number, or null")
+            return _error_response(None, -32600, "Invalid Request: 'id' must be a string, finite number, or null")
         if message.get("jsonrpc") != "2.0":
             return _error_response(request_id if has_id else None, -32600, "Invalid Request: jsonrpc must be '2.0'")
         method = message.get("method")
@@ -142,7 +173,8 @@ class MCPServer:
             if error is not None:
                 error["id"] = request_id
                 return error
-            assert result is not None
+            if result is None:  # pragma: no cover - defensive
+                return _error_response(request_id, -32603, "Internal error")
             return _result_response(request_id, result)
 
         if method == "notifications/initialized":
@@ -180,12 +212,71 @@ class MCPServer:
 
     @staticmethod
     def _write(out: BinaryIO | TextIO, response: Any) -> None:
-        text = json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n"
         try:
-            out.write(text.encode("utf-8"))  # type: ignore[arg-type]
+            text = _strict_dumps(response)
+        except (TypeError, ValueError) as exc:
+            fallback = _error_response(None, -32603, "Internal error: response was not JSON-serialisable", {"detail": str(exc)})
+            text = _strict_dumps(fallback)
+        data = text + "\n"
+        try:
+            out.write(data.encode("utf-8"))  # type: ignore[arg-type]
         except TypeError:
-            out.write(text)  # type: ignore[arg-type]
+            out.write(data)  # type: ignore[arg-type]
         out.flush()  # type: ignore[union-attr]
+
+    def _serve_line(self, out_stream: Any, stripped: Any) -> None:
+        """Process one non-empty line; never raises for malformed input."""
+
+        if isinstance(stripped, (bytes, bytearray)):
+            if len(stripped) > MAX_JSON_LINE_BYTES:
+                self._write(
+                    out_stream,
+                    _error_response(None, -32700, f"Parse error: JSON line exceeds {MAX_JSON_LINE_BYTES} bytes"),
+                )
+                return
+            try:
+                text = bytes(stripped).decode("utf-8")
+            except UnicodeDecodeError as exc:
+                self._write(out_stream, _error_response(None, -32700, f"Parse error: invalid UTF-8 ({exc.reason})"))
+                return
+        else:
+            text = stripped
+            if len(text.encode("utf-8", errors="surrogatepass")) > MAX_JSON_LINE_BYTES:
+                self._write(
+                    out_stream,
+                    _error_response(None, -32700, f"Parse error: JSON line exceeds {MAX_JSON_LINE_BYTES} bytes"),
+                )
+                return
+
+        try:
+            payload = json.loads(text, parse_constant=_reject_json_constant)
+        except json.JSONDecodeError as exc:
+            self._write(
+                out_stream,
+                _error_response(
+                    None,
+                    -32700,
+                    f"Parse error: {exc.msg}",
+                    data={"line": exc.lineno, "column": exc.colno, "pos": exc.pos},
+                ),
+            )
+            return
+        except (ValueError, RecursionError, OverflowError, MemoryError) as exc:
+            # Huge integer literals, nesting beyond Python's JSON recursion
+            # limit, or non-standard constants (NaN/Infinity) land here.
+            self._write(out_stream, _error_response(None, -32700, f"Parse error: {exc}"))
+            return
+        except Exception as exc:  # pragma: no cover - defensive boundary
+            self._write(out_stream, _error_response(None, -32700, f"Parse error: {type(exc).__name__}"))
+            return
+
+        try:
+            response = self.handle_payload(payload)
+        except Exception as exc:  # pragma: no cover - defensive boundary
+            traceback.print_exc(file=sys.stderr)
+            response = _error_response(None, -32603, "Internal error", data={"detail": str(exc)})
+        if response is not None:
+            self._write(out_stream, response)
 
     def serve(self, stdin: BinaryIO | TextIO | None = None, stdout: BinaryIO | TextIO | None = None) -> int:
         """Read newline-delimited JSON-RPC messages until EOF."""
@@ -200,35 +291,15 @@ class MCPServer:
                     stripped = raw_line.strip()
                 if not stripped:
                     continue
-                if isinstance(stripped, (bytes, bytearray)):
-                    try:
-                        text = bytes(stripped).decode("utf-8")
-                    except UnicodeDecodeError as exc:
-                        self._write(out_stream, _error_response(None, -32700, f"Parse error: invalid UTF-8 ({exc.reason})"))
-                        continue
-                else:
-                    text = stripped
                 try:
-                    payload = json.loads(text)
-                except json.JSONDecodeError as exc:
-                    self._write(
-                        out_stream,
-                        _error_response(
-                            None,
-                            -32700,
-                            f"Parse error: {exc.msg}",
-                            data={"line": exc.lineno, "column": exc.colno, "pos": exc.pos},
-                        ),
-                    )
-                    continue
-                try:
-                    response = self.handle_payload(payload)
-                except Exception as exc:  # pragma: no cover - defensive boundary
+                    self._serve_line(out_stream, stripped)
+                except (BrokenPipeError, ConnectionResetError):
+                    return 0
+                except Exception:  # pragma: no cover - outermost loop guard
+                    # A malformed line must never terminate the stdio server.
                     traceback.print_exc(file=sys.stderr)
-                    response = _error_response(None, -32603, "Internal error", data={"detail": str(exc)})
-                if response is not None:
                     try:
-                        self._write(out_stream, response)
+                        self._write(out_stream, _error_response(None, -32603, "Internal error while processing request"))
                     except (BrokenPipeError, ConnectionResetError):
                         return 0
         except KeyboardInterrupt:

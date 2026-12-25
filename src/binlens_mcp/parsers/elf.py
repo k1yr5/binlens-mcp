@@ -12,7 +12,12 @@ import struct
 from typing import Any
 
 from ..errors import BinaryFormatError
-from ..util import entropy, round_entropy, unpack
+from ..util import (
+    DEFAULT_ENTROPY_BUDGET_BYTES,
+    EntropyBudget,
+    round_entropy,
+    unpack,
+)
 
 ELF_MACHINES = {
     0: "none",
@@ -165,6 +170,8 @@ RELOCATIONS: dict[int, dict[int, str]] = {
 
 MAX_SYMBOLS = 5000
 MAX_RELOCATIONS = 5000
+MAX_SECTIONS = 4096
+MAX_SEGMENTS = 4096
 
 
 def _invalid(message: str, **details: Any) -> BinaryFormatError:
@@ -301,8 +308,14 @@ def parse_elf(data: bytes) -> dict[str, Any]:
         sh0 = _decode_shdr(data, endian, bits, e_shoff)
         e_phnum = sh0["info"]
 
-    if e_shnum > 1_000_000 or e_phnum > 65535:
-        raise _invalid("Unreasonable ELF header table counts", sections=e_shnum, segments=e_phnum)
+    if e_shnum > MAX_SECTIONS or e_phnum > MAX_SEGMENTS:
+        raise _invalid(
+            f"Unreasonable ELF header table counts (limits: {MAX_SECTIONS} sections, {MAX_SEGMENTS} segments)",
+            sections=e_shnum,
+            segments=e_phnum,
+            section_limit=MAX_SECTIONS,
+            segment_limit=MAX_SEGMENTS,
+        )
     if e_shnum > 0:
         if e_shoff == 0:
             raise _invalid("e_shnum is non-zero but e_shoff is zero")
@@ -348,6 +361,7 @@ def parse_elf(data: bytes) -> dict[str, Any]:
             raise _invalid("Section name string table is invalid or truncated")
         shstr_data = data[shstr["offset"] : shstr["offset"] + shstr["size"]]
 
+    entropy_budget = EntropyBudget(DEFAULT_ENTROPY_BUDGET_BYTES)
     sections: list[dict[str, Any]] = []
     for i, sh in enumerate(raw_sections):
         name = _cstr(shstr_data, sh["name_off"], 256) if shstr_data else ""
@@ -363,24 +377,29 @@ def parse_elf(data: bytes) -> dict[str, Any]:
                     size=sh["size"],
                     file_size=len(data),
                 )
-        sec_bytes = data[sh["offset"] : sh["offset"] + sh["size"]] if stype != 8 and sh["size"] else b""
-        sections.append(
-            {
-                "index": i,
-                "name": name,
-                "type": _section_type_name(stype),
-                "type_id": stype,
-                "flags": _section_flags(sh["flags"]),
-                "address": sh["addr"],
-                "offset": sh["offset"],
-                "size": sh["size"],
-                "link": sh["link"],
-                "info": sh["info"],
-                "addralign": sh["addralign"],
-                "entsize": sh["entsize"],
-                "entropy": round_entropy(entropy(sec_bytes)) if sec_bytes else 0.0,
-            }
+        ent_value, ent_sampled, ent_skipped = (
+            entropy_budget.entropy(data, sh["offset"], sh["size"]) if stype != 8 and sh["size"] else (0.0, False, False)
         )
+        sec: dict[str, Any] = {
+            "index": i,
+            "name": name,
+            "type": _section_type_name(stype),
+            "type_id": stype,
+            "flags": _section_flags(sh["flags"]),
+            "address": sh["addr"],
+            "offset": sh["offset"],
+            "size": sh["size"],
+            "link": sh["link"],
+            "info": sh["info"],
+            "addralign": sh["addralign"],
+            "entsize": sh["entsize"],
+            "entropy": round_entropy(ent_value),
+        }
+        if ent_sampled:
+            sec["entropy_sampled"] = True
+        if ent_skipped:
+            sec["entropy_skipped"] = True
+        sections.append(sec)
 
     # --- program headers --------------------------------------------------
     raw_segments = [
@@ -396,22 +415,27 @@ def parse_elf(data: bytes) -> dict[str, Any]:
                 filesz=ph["filesz"],
                 file_size=len(data),
             )
-        seg_bytes = data[ph["offset"] : ph["offset"] + ph["filesz"]] if ph["filesz"] else b""
-        segments.append(
-            {
-                "index": i,
-                "type": _segment_type_name(ph["type"]),
-                "type_id": ph["type"],
-                "flags": _segment_flags(ph["flags"]),
-                "offset": ph["offset"],
-                "vaddr": ph["vaddr"],
-                "paddr": ph["paddr"],
-                "filesz": ph["filesz"],
-                "memsz": ph["memsz"],
-                "align": ph["align"],
-                "entropy": round_entropy(entropy(seg_bytes)) if seg_bytes else 0.0,
-            }
+        ent_value, ent_sampled, ent_skipped = (
+            entropy_budget.entropy(data, ph["offset"], ph["filesz"]) if ph["filesz"] else (0.0, False, False)
         )
+        seg: dict[str, Any] = {
+            "index": i,
+            "type": _segment_type_name(ph["type"]),
+            "type_id": ph["type"],
+            "flags": _segment_flags(ph["flags"]),
+            "offset": ph["offset"],
+            "vaddr": ph["vaddr"],
+            "paddr": ph["paddr"],
+            "filesz": ph["filesz"],
+            "memsz": ph["memsz"],
+            "align": ph["align"],
+            "entropy": round_entropy(ent_value),
+        }
+        if ent_sampled:
+            seg["entropy_sampled"] = True
+        if ent_skipped:
+            seg["entropy_skipped"] = True
+        segments.append(seg)
 
     interpreter: str | None = None
     for ph in raw_segments:
@@ -701,6 +725,8 @@ def parse_elf(data: bytes) -> dict[str, Any]:
         "elf_version": e_version,
         "header_size": e_ehsize,
         "interpreter": interpreter,
+        "entropy_limit_bytes": DEFAULT_ENTROPY_BUDGET_BYTES,
+        "entropy_limited": entropy_budget.limited,
         "sections": sections,
         "segments": segments,
         "needed": needed,

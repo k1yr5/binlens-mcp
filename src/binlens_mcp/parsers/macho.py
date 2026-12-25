@@ -13,7 +13,12 @@ import struct
 from typing import Any
 
 from ..errors import BinaryFormatError
-from ..util import entropy, round_entropy, unpack
+from ..util import (
+    DEFAULT_ENTROPY_BUDGET_BYTES,
+    EntropyBudget,
+    round_entropy,
+    unpack,
+)
 
 THIN_MAGICS: dict[bytes, tuple[int, str, str]] = {
     b"\xce\xfa\xed\xfe": (32, "<", "little"),
@@ -140,6 +145,12 @@ N_INDR = 0xA
 ZEROFILL_TYPES = {0x1, 0xC, 0x12}
 
 MAX_SYMBOLS = 5000
+MAX_LOAD_COMMANDS_RECORDED = 128
+MAX_LOAD_COMMAND_KINDS = 63
+MAX_SEGMENTS_RECORDED = 256
+MAX_SECTIONS_RECORDED = 4096
+MAX_DYLIBS_RECORDED = 256
+MAX_SYMBOL_ENTRIES = 200_000
 
 
 def _invalid(message: str, **details: Any) -> BinaryFormatError:
@@ -208,6 +219,7 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
     sections: list[dict[str, Any]] = []
     load_commands: list[dict[str, Any]] = []
     load_command_counts: dict[str, int] = {}
+    load_commands_truncated = False
     dylibs: list[str] = []
     dylib_details: list[dict[str, Any]] = []
     install_name: str | None = None
@@ -215,8 +227,13 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
     stacksize: int | None = None
     imports_all: list[dict[str, Any]] = []
     exports_all: list[dict[str, Any]] = []
+    import_count = 0
+    export_count = 0
     symbols_total = 0
+    declared_symbols_total = 0
+    symbols_truncated = False
     saw_symtab = False
+    entropy_budget = EntropyBudget(DEFAULT_ENTROPY_BUDGET_BYTES)
 
     cursor = header_size
     for index in range(ncmds):
@@ -235,9 +252,17 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
                 cmdsize=cmdsize,
                 offset=cursor,
             )
-        lc_name = LOAD_COMMANDS.get(cmd, f"LC_UNKNOWN_0x{cmd:x}")
-        load_commands.append({"index": index, "cmd": f"0x{cmd:x}", "name": lc_name, "size": cmdsize})
-        load_command_counts[lc_name] = load_command_counts.get(lc_name, 0) + 1
+        base_lc_name = LOAD_COMMANDS.get(cmd)
+        lc_name = base_lc_name or f"LC_UNKNOWN_0x{cmd:x}"
+        if len(load_commands) < MAX_LOAD_COMMANDS_RECORDED:
+            load_commands.append({"index": index, "cmd": f"0x{cmd:x}", "name": lc_name, "size": cmdsize})
+        else:
+            load_commands_truncated = True
+        count_key = base_lc_name or "LC_UNKNOWN"
+        if count_key in load_command_counts or len(load_command_counts) < MAX_LOAD_COMMAND_KINDS:
+            load_command_counts[count_key] = load_command_counts.get(count_key, 0) + 1
+        else:
+            load_command_counts["LC_OTHER"] = load_command_counts.get("LC_OTHER", 0) + 1
         cmd_start = cursor
 
         if cmd == LC_SEGMENT:
@@ -265,6 +290,18 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
                     fileoff=fileoff,
                     filesize=filesize,
                     file_size=len(slice_data),
+                )
+            if len(segments) >= MAX_SEGMENTS_RECORDED:
+                raise BinaryFormatError(
+                    f"Mach-O segment count exceeds limit ({MAX_SEGMENTS_RECORDED})",
+                    code="segment_limit_exceeded",
+                    details={"limit": MAX_SEGMENTS_RECORDED, "command_index": index},
+                )
+            if len(sections) + nsects > MAX_SECTIONS_RECORDED:
+                raise BinaryFormatError(
+                    f"Mach-O section count exceeds limit ({MAX_SECTIONS_RECORDED})",
+                    code="section_limit_exceeded",
+                    details={"limit": MAX_SECTIONS_RECORDED, "command_index": index, "nsects": nsects},
                 )
             segments.append(
                 {
@@ -304,21 +341,28 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
                         size=ssize,
                         file_size=len(slice_data),
                     )
-                sec_bytes = b"" if zerofill or ssize == 0 else slice_data[soff_file : soff_file + ssize]
-                sections.append(
-                    {
-                        "index": len(sections),
-                        "name": _name(sectname_raw),
-                        "segment": _name(ssegname_raw),
-                        "address": saddr,
-                        "size": ssize,
-                        "offset": soff_file + base_offset,
-                        "align": salign,
-                        "flags": sflags,
-                        "zerofill": zerofill,
-                        "entropy": round_entropy(entropy(sec_bytes)) if sec_bytes else 0.0,
-                    }
+                ent_value, ent_sampled, ent_skipped = (
+                    entropy_budget.entropy(slice_data, soff_file, ssize)
+                    if not zerofill and ssize > 0
+                    else (0.0, False, False)
                 )
+                sec: dict[str, Any] = {
+                    "index": len(sections),
+                    "name": _name(sectname_raw),
+                    "segment": _name(ssegname_raw),
+                    "address": saddr,
+                    "size": ssize,
+                    "offset": soff_file + base_offset,
+                    "align": salign,
+                    "flags": sflags,
+                    "zerofill": zerofill,
+                    "entropy": round_entropy(ent_value),
+                }
+                if ent_sampled:
+                    sec["entropy_sampled"] = True
+                if ent_skipped:
+                    sec["entropy_skipped"] = True
+                sections.append(sec)
 
         elif cmd == LC_SEGMENT_64:
             if cmdsize < 72:
@@ -345,6 +389,18 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
                     fileoff=fileoff,
                     filesize=filesize,
                     file_size=len(slice_data),
+                )
+            if len(segments) >= MAX_SEGMENTS_RECORDED:
+                raise BinaryFormatError(
+                    f"Mach-O segment count exceeds limit ({MAX_SEGMENTS_RECORDED})",
+                    code="segment_limit_exceeded",
+                    details={"limit": MAX_SEGMENTS_RECORDED, "command_index": index},
+                )
+            if len(sections) + nsects > MAX_SECTIONS_RECORDED:
+                raise BinaryFormatError(
+                    f"Mach-O section count exceeds limit ({MAX_SECTIONS_RECORDED})",
+                    code="section_limit_exceeded",
+                    details={"limit": MAX_SECTIONS_RECORDED, "command_index": index, "nsects": nsects},
                 )
             segments.append(
                 {
@@ -385,21 +441,28 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
                         size=ssize,
                         file_size=len(slice_data),
                     )
-                sec_bytes = b"" if zerofill or ssize == 0 else slice_data[soff_file : soff_file + ssize]
-                sections.append(
-                    {
-                        "index": len(sections),
-                        "name": _name(sectname_raw),
-                        "segment": _name(ssegname_raw),
-                        "address": saddr,
-                        "size": ssize,
-                        "offset": soff_file + base_offset,
-                        "align": salign,
-                        "flags": sflags,
-                        "zerofill": zerofill,
-                        "entropy": round_entropy(entropy(sec_bytes)) if sec_bytes else 0.0,
-                    }
+                ent_value, ent_sampled, ent_skipped = (
+                    entropy_budget.entropy(slice_data, soff_file, ssize)
+                    if not zerofill and ssize > 0
+                    else (0.0, False, False)
                 )
+                sec = {
+                    "index": len(sections),
+                    "name": _name(sectname_raw),
+                    "segment": _name(ssegname_raw),
+                    "address": saddr,
+                    "size": ssize,
+                    "offset": soff_file + base_offset,
+                    "align": salign,
+                    "flags": sflags,
+                    "zerofill": zerofill,
+                    "entropy": round_entropy(ent_value),
+                }
+                if ent_sampled:
+                    sec["entropy_sampled"] = True
+                if ent_skipped:
+                    sec["entropy_skipped"] = True
+                sections.append(sec)
 
         elif cmd == LC_MAIN:
             if cmdsize < 24:
@@ -422,6 +485,12 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
             label = _name(slice_data[cmd_start + name_off : cmd_start + cmdsize])
             if not label:
                 raise _invalid(f"{lc_name} has an empty library name", command_index=index)
+            if len(dylib_details) >= MAX_DYLIBS_RECORDED:
+                raise BinaryFormatError(
+                    f"Mach-O dylib command count exceeds limit ({MAX_DYLIBS_RECORDED})",
+                    code="library_limit_exceeded",
+                    details={"limit": MAX_DYLIBS_RECORDED, "command_index": index},
+                )
             dylib_details.append(
                 {
                     "command": lc_name,
@@ -460,9 +529,15 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
                     file_size=len(slice_data),
                 )
             saw_symtab = True
-            symbols_total += nsyms
+            declared_symbols_total += nsyms
+            remaining_capacity = MAX_SYMBOL_ENTRIES - symbols_total
+            scan_count = nsyms
+            if scan_count > remaining_capacity:
+                scan_count = max(0, remaining_capacity)
+                symbols_truncated = True
             strtab = slice_data[stroff : stroff + strsize]
-            for si in range(nsyms):
+            for si in range(scan_count):
+                symbols_total += 1
                 soff = symoff + si * entry_size
                 if bits == 64:
                     n_strx, n_type, n_sect, n_desc, n_value = struct.unpack_from(endian + "IBBHQ", slice_data, soff)
@@ -496,9 +571,13 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
                     "desc": n_desc,
                 }
                 if ntype == N_UNDF and external:
-                    imports_all.append(item)
+                    import_count += 1
+                    if len(imports_all) < MAX_SYMBOLS:
+                        imports_all.append(item)
                 elif ntype in (N_ABS, N_SECT) and external:
-                    exports_all.append(item)
+                    export_count += 1
+                    if len(exports_all) < MAX_SYMBOLS:
+                        exports_all.append(item)
 
         cursor += cmdsize
 
@@ -535,7 +614,10 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
         "ncmds": ncmds,
         "sizeofcmds": sizeofcmds,
         "load_commands": load_commands,
+        "load_commands_truncated": load_commands_truncated,
         "load_command_counts": load_command_counts,
+        "entropy_limit_bytes": DEFAULT_ENTROPY_BUDGET_BYTES,
+        "entropy_limited": entropy_budget.limited,
         "segments": segments,
         "sections": sections,
         "dylibs": dylibs,
@@ -545,12 +627,14 @@ def _parse_thin(slice_data: bytes, base_offset: int) -> dict[str, Any]:
         "symbols": {
             "present": saw_symtab,
             "total": symbols_total,
-            "import_count": len(imports_all),
-            "export_count": len(exports_all),
-            "imports": imports_all[:MAX_SYMBOLS],
-            "exports": exports_all[:MAX_SYMBOLS],
-            "imports_truncated": len(imports_all) > MAX_SYMBOLS,
-            "exports_truncated": len(exports_all) > MAX_SYMBOLS,
+            "declared_total": declared_symbols_total,
+            "import_count": import_count,
+            "export_count": export_count,
+            "imports": imports_all,
+            "exports": exports_all,
+            "imports_truncated": import_count > len(imports_all),
+            "exports_truncated": export_count > len(exports_all),
+            "truncated": symbols_truncated,
         },
     }
 

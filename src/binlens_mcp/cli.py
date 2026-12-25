@@ -581,7 +581,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("entropy", help="Per-block Shannon entropy map with top peaks.")
     p.add_argument("path", help="Path to any file.")
-    p.add_argument("--block-size", type=int, default=4096, help="Block size in bytes, 16..1048576 (default: 4096).")
+    p.add_argument("--block-size", type=int, default=4096, help="Block size in bytes, 64..1048576 (default: 4096).")
     _add_json_flag(p)
 
     p = sub.add_parser("ioc", help="Extract URLs, IPv4s, domains, registry keys, emails, and file paths.")

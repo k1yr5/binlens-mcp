@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 
 from .errors import BinaryFormatError, BinLensError, CapstoneMissingError, InvalidArgument
 from .formats import parse_binary
+from .regex_safety import RegexSafetyError, compile_safe_regex
 from .util import (
     check_path_argument,
     entropy,
@@ -33,7 +34,10 @@ from .util import (
 )
 
 MAX_STRING_RESULTS = 5000
-ENTROPY_BLOCK_MIN = 1
+MAX_STRING_VALUE_CHARS = 4096
+MAX_STRING_SCAN_CANDIDATES = 100_000
+MAX_STRING_SCAN_CHARS = 4_000_000
+ENTROPY_BLOCK_MIN = 64
 ENTROPY_BLOCK_MAX = 1_048_576
 MAX_ENTROPY_BLOCKS = 4096
 TOP_PEAKS = 8
@@ -41,6 +45,14 @@ HIGH_ENTROPY_THRESHOLD = 7.2
 HEXDUMP_MAX_LENGTH = 65536
 DISASM_MAX_COUNT = 256
 ENTRY_ALIASES = {"entry", "entrypoint", "entry_point", "_start"}
+
+# ASCII / UTF-16LE printable runs, matched in C-speed by the re engine.
+_ASCII_RUN_RE = re.compile(rb"[\x20-\x7e]+")
+_UTF16LE_RUN_RE = re.compile(rb"(?:[\x20-\x7e]\x00)+")
+
+IOC_STRING_PREFIX_CHARS = 4096
+IOC_MAX_CANDIDATES = 50_000
+IOC_MAX_CHARS = 4_000_000
 
 
 # ---------------------------------------------------------------------------
@@ -98,39 +110,19 @@ def _load_parsed(path: Any, name: str = "path") -> tuple[str, bytes, dict[str, A
 
 
 def _iter_ascii_strings(data: bytes, min_len: int) -> Iterator[tuple[int, str, str]]:
-    i = 0
-    n = len(data)
-    while i < n:
-        if 0x20 <= data[i] <= 0x7E:
-            start = i
-            while i < n and 0x20 <= data[i] <= 0x7E:
-                i += 1
-            if i - start >= min_len:
-                yield start, "ascii", data[start:i].decode("ascii")
-        else:
-            i += 1
+    # re.finditer runs in C and returns non-overlapping runs in offset order;
+    # this is dramatically faster than a per-byte Python loop on large files.
+    for match in _ASCII_RUN_RE.finditer(data):
+        start, end = match.span()
+        if end - start >= min_len:
+            yield start, "ascii", data[start:end].decode("ascii")
 
 
 def _iter_utf16le_strings(data: bytes, min_len: int) -> Iterator[tuple[int, str, str]]:
-    n = len(data)
-    for parity in (0, 1):
-        i = parity
-        while i + 1 < n:
-            c = data[i] | (data[i + 1] << 8)
-            if 0x20 <= c <= 0x7E:
-                start = i
-                chars = bytearray()
-                while i + 1 < n:
-                    c = data[i] | (data[i + 1] << 8)
-                    if 0x20 <= c <= 0x7E:
-                        chars.append(c)
-                        i += 2
-                    else:
-                        break
-                if len(chars) >= min_len:
-                    yield start, "utf16le", chars.decode("ascii")
-            else:
-                i += 2
+    for match in _UTF16LE_RUN_RE.finditer(data):
+        start, end = match.span()
+        if (end - start) // 2 >= min_len:
+            yield start, "utf16le", data[start:end].decode("utf-16-le")
 
 
 def _iter_strings(data: bytes, min_len: int, encoding: str) -> Iterator[tuple[int, str, str]]:
@@ -159,10 +151,11 @@ def extract_strings(path: Any, min_len: Any = 4, encoding: Any = "both", filter:
     if filter is not None:
         pattern = require_str(filter, "filter", allow_empty=True)
         try:
-            compiled = re.compile(pattern)
-        except re.error as exc:
+            compiled = compile_safe_regex(pattern)
+        except RegexSafetyError as exc:
             raise InvalidArgument(
-                f"Invalid filter regex: {exc}", details={"argument": "filter", "pattern": pattern}
+                f"Invalid or unsafe filter regex: {exc}",
+                details={"argument": "filter", "reason": str(exc), "pattern": pattern[:200]},
             ) from exc
     else:
         compiled = None
@@ -170,27 +163,39 @@ def extract_strings(path: Any, min_len: Any = 4, encoding: Any = "both", filter:
     data = read_binary(p)
     results: list[dict[str, Any]] = []
     truncated = False
-    for off, enc_name, value in _iter_strings(data, min_len_i, enc):
+    candidates = 0
+    scanned_chars = 0
+    for off, enc_name, full_value in _iter_strings(data, min_len_i, enc):
+        if candidates >= MAX_STRING_SCAN_CANDIDATES or scanned_chars >= MAX_STRING_SCAN_CHARS:
+            truncated = True
+            break
+        candidates += 1
+        full_len = len(full_value)
+        value = full_value[:MAX_STRING_VALUE_CHARS]
+        scanned_chars += len(value)
+        # Filtering and output operate on the bounded prefix of each string.
         if compiled is not None and not compiled.search(value):
             continue
         if len(results) >= MAX_STRING_RESULTS:
             truncated = True
             break
-        results.append(
-            {
-                "offset": off,
-                "offset_hex": hex_addr(off),
-                "encoding": enc_name,
-                "length": len(value),
-                "value": value,
-            }
-        )
+        item: dict[str, Any] = {
+            "offset": off,
+            "offset_hex": hex_addr(off),
+            "encoding": enc_name,
+            "length": full_len,
+            "value": value,
+        }
+        if full_len > len(value):
+            item["value_truncated"] = True
+        results.append(item)
     return {
         "path": p,
         "file_size": len(data),
         "min_len": min_len_i,
         "encoding": enc,
         "filter": pattern,
+        "value_limit": MAX_STRING_VALUE_CHARS,
         "count": len(results),
         "truncated": truncated,
         "strings": results,
@@ -285,6 +290,7 @@ def triage(path: Any) -> dict[str, Any]:
                 "install_name": parsed["install_name"],
                 "segments": parsed["segments"],
                 "load_commands": parsed["load_commands"],
+                "load_commands_truncated": parsed.get("load_commands_truncated", False),
                 "load_command_counts": parsed["load_command_counts"],
                 "imports_summary": {
                     "dylib_count": len(parsed["dylibs"]),
@@ -602,7 +608,17 @@ def ioc_extract(path: Any) -> dict[str, Any]:
         "file_paths": set(),
     }
 
-    for _off, _enc, value in _iter_strings(data, 4, "both"):
+    truncated = False
+    candidates = 0
+    scanned_chars = 0
+    for _off, _enc, full_value in _iter_strings(data, 4, "both"):
+        if candidates >= IOC_MAX_CANDIDATES or scanned_chars >= IOC_MAX_CHARS:
+            truncated = True
+            break
+        candidates += 1
+        # Bound per-string regex work: only the prefix of very long runs is inspected.
+        value = full_value[:IOC_STRING_PREFIX_CHARS]
+        scanned_chars += len(value)
         # URLs first: hostnames become domains, and URL spans are masked before
         # path/domain regexes so URL path segments do not become bogus IOCs.
         url_spans: list[tuple[int, int]] = []
@@ -683,6 +699,7 @@ def ioc_extract(path: Any) -> dict[str, Any]:
         "file_size": len(data),
         "counts": counts,
         "total_unique": sum(counts.values()),
+        "truncated": truncated,
         "urls": urls,
         "ipv4": ipv4,
         "domains": domains,

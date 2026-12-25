@@ -53,6 +53,49 @@ class CliTestCase(FixtureTestCase):
 
     # -- basic CLI surface -------------------------------------------------
 
+    def test_malicious_filters_and_small_entropy_blocks_fail_cleanly(self) -> None:
+        pe = self.path("fixture_pe64.exe")
+        bad_filters = [
+            "^(a+)+$",
+            "(a*)*$",
+            r"(\w+)\1",
+            "(" * 1000 + "a" + ")" * 1000,
+            "a{99999999999999999999}",
+            "a" * 3000,
+        ]
+        for pattern in bad_filters:
+            with self.subTest(pattern=pattern[:30]):
+                human = self.run_cli("strings", pe, "--filter", pattern, expect=1)
+                self.assertEqual(human.stdout, "")
+                self.assertIn("invalid_argument", human.stderr)
+                self.assertNotIn("Traceback", human.stderr)
+                structured = self.run_cli("strings", pe, "--filter", pattern, "--json", expect=1)
+                self.assertEqual(structured.stderr, "")
+                error = json.loads(structured.stdout)["error"]
+                self.assertEqual(error["code"], "invalid_argument")
+        # Safe regexes still work.
+        ok = self.run_json("strings", pe, "--encoding", "ascii", "--filter", "KERNEL|Fixture")
+        self.assertTrue({"KERNEL32.dll", "FixtureEntry"} <= {s["value"] for s in ok["strings"]})
+
+        # block_size below 64 is rejected cleanly instead of spawning millions of blocks.
+        for args in (("entropy", pe, "--block-size", "1"), ("entropy", pe, "--block-size", "63")):
+            human = self.run_cli(*args, expect=1)
+            self.assertNotIn("Traceback", human.stderr)
+            self.assertIn("invalid_argument", human.stderr)
+            structured = self.run_cli(*args, "--json", expect=1)
+            self.assertEqual(structured.stderr, "")
+            self.assertEqual(json.loads(structured.stdout)["error"]["code"], "invalid_argument")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rules_path = Path(tmp) / "redos.yar"
+            rules_path.write_text(
+                'rule ReDoS { strings: $r = /(a+)+$/ condition: any of them }', encoding="utf-8"
+            )
+            scan = self.run_cli("scan", pe, "--rules", rules_path, "--json", expect=1)
+            self.assertNotIn("Traceback", scan.stderr)
+            self.assertEqual(scan.stderr, "")
+            self.assertEqual(json.loads(scan.stdout)["error"]["code"], "invalid_argument")
+
     def test_help_version_and_no_args(self) -> None:
         proc = self.run_cli("--help")
         for word in ("triage", "strings", "imports", "entropy", "ioc", "diff", "hexdump", "disasm", "scan", "serve"):

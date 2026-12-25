@@ -54,7 +54,21 @@ def check_path_argument(value: Any, name: str = "path") -> str:
         raise InvalidArgument(f"'{name}' must be a string path", details={"argument": name, "got": type(value).__name__})
     if not value.strip():
         raise InvalidArgument(f"'{name}' must not be empty", details={"argument": name})
+    if "\x00" in value:
+        raise InvalidArgument(
+            f"'{name}' contains a NUL character",
+            code="invalid_argument",
+            details={"argument": name, "reason": "nul_byte"},
+        )
     return value
+
+
+def _invalid_path_error(path: str, exc: BaseException) -> FileAccessError:
+    return FileAccessError(
+        "Invalid file path",
+        code="invalid_path",
+        details={"reason": str(exc)},
+    )
 
 
 def open_binary(path: str):
@@ -62,12 +76,17 @@ def open_binary(path: str):
 
     if not isinstance(path, str) or not path.strip():
         raise InvalidArgument("'path' must be a non-empty string")
+    if "\x00" in path:
+        raise FileAccessError("Invalid file path", code="invalid_path", details={"reason": "nul_byte"})
     try:
         st = os.stat(path)
     except FileNotFoundError as exc:
         raise FileAccessError(f"File not found: {path}", code="file_not_found", details={"path": path}) from exc
     except PermissionError as exc:
         raise FileAccessError(f"Permission denied: {path}", code="permission_denied", details={"path": path}) from exc
+    except ValueError as exc:
+        # Embedded NULs and lone surrogates can raise ValueError/UnicodeEncodeError.
+        raise _invalid_path_error(path, exc) from exc
     except OSError as exc:
         raise FileAccessError(f"Cannot access file: {path}", code="file_access_error", details={"path": path, "reason": str(exc)}) from exc
     if not stat.S_ISREG(st.st_mode):
@@ -78,6 +97,8 @@ def open_binary(path: str):
         raise FileAccessError(f"File not found: {path}", code="file_not_found", details={"path": path}) from exc
     except PermissionError as exc:
         raise FileAccessError(f"Permission denied: {path}", code="permission_denied", details={"path": path}) from exc
+    except ValueError as exc:
+        raise _invalid_path_error(path, exc) from exc
     except OSError as exc:
         raise FileAccessError(f"Cannot read file: {path}", code="file_read_error", details={"path": path, "reason": str(exc)}) from exc
 
@@ -107,6 +128,51 @@ def entropy(data: bytes) -> float:
     if n == 0:
         return 0.0
     return entropy_from_counts(Counter(data), n)
+
+
+DEFAULT_ENTROPY_BUDGET_BYTES = 16 * 1024 * 1024
+
+
+class EntropyBudget:
+    """Bounds total section/segment bytes hashed across one parsed file.
+
+    Results for an exact (offset, size) pair are cached, so repeated or
+    overlapping sections that reference the same bytes cost nothing extra.
+    Once the byte budget is exhausted, further slivers are skipped rather than
+    hashed, keeping parser CPU linear in the budget instead of section count.
+    """
+
+    def __init__(self, max_bytes: int = DEFAULT_ENTROPY_BUDGET_BYTES):
+        self.limit = max_bytes
+        self.remaining = max_bytes
+        self.cache: dict[tuple[int, int], float] = {}
+        self.limited = False
+
+    def entropy(self, data: bytes, offset: int, size: int) -> tuple[float, bool, bool]:
+        """Return ``(entropy, sampled, skipped)`` for ``data[offset:offset+size]``.
+
+        ``sampled`` means only a prefix within the remaining budget was hashed;
+        ``skipped`` means no bytes remained and 0.0 is a placeholder.
+        """
+
+        if size <= 0:
+            return 0.0, False, False
+        key = (offset, size)
+        if key in self.cache:
+            return self.cache[key], False, False
+        if self.remaining <= 0:
+            self.limited = True
+            return 0.0, False, True
+        n = min(size, self.remaining)
+        chunk = data[offset : offset + n]
+        value = entropy(chunk)
+        self.remaining -= n
+        sampled = n < size
+        if sampled:
+            self.limited = True
+        else:
+            self.cache[key] = value
+        return value, sampled, False
 
 
 def entropy_from_counts(counts: Iterable[int] | dict[int, int], total: int) -> float:

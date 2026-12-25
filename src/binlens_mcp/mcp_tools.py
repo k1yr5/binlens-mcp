@@ -115,7 +115,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "strings",
         "description": (
             "Extract printable strings from any file with byte offsets. Supports ASCII, UTF-16LE, or both "
-            "(default both), a minimum length (default 4), and an optional Python regex filter. Results are capped at 5000."
+            "(default both), a minimum length (default 4), and an optional regex filter. Unsafe/backtracking "
+            "regexes (nested quantifiers, backreferences, >2048 chars) are rejected. Results are capped at 5000, "
+            "each value at 4096 characters."
         ),
         "inputSchema": _object_schema(
             {
@@ -141,14 +143,14 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "entropy_map",
         "description": (
-            "Compute Shannon entropy per fixed-size block across any file (default 4096 bytes, min 1), "
+            "Compute Shannon entropy per fixed-size block across any file (default 4096 bytes, min 64), "
             "returning blocks with offsets, the highest-entropy peaks, mean/max entropy, and a packing heuristic. "
             "At most 4096 blocks are listed; peaks and statistics cover the whole file."
         ),
         "inputSchema": _object_schema(
             {
                 "path": _path_property("Path to any local file."),
-                "block_size": {"type": "integer", "minimum": 1, "maximum": 1048576, "default": 4096},
+                "block_size": {"type": "integer", "minimum": 64, "maximum": 1048576, "default": 4096},
             },
             ["path"],
         ),
@@ -216,7 +218,8 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "description": (
             "Match YARA-lite rules against raw bytes and report every hit with its byte offset. 'rules' can be YARA-like "
             "source text ('rule X { strings: $a = \"text\" wide nocase  $b = /regex/i  condition: any of them }') "
-            "or an array of structured rule objects."
+            "or an array of structured rule objects. Regex patterns with nested/ambiguous quantifiers, backreferences, "
+            "or >2048 characters are rejected with invalid_argument; regex scanning is bounded to the first 16 MiB."
         ),
         "inputSchema": _object_schema(
             {

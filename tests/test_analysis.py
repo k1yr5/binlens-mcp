@@ -331,10 +331,15 @@ class EntropyMapTests(FixtureTestCase):
             self.assertEqual(default["block_size"], 4096)
             self.assertEqual(default["total_blocks"], 1)
             self.assertEqual(default["blocks"][0]["size"], 1000)
-            tiny = entropy_map(str(path), 1)
-            self.assertEqual(tiny["total_blocks"], 1000)
-            self.assertEqual(tiny["returned_blocks"], 1000)
-            self.assertEqual(tiny["max_entropy"], 0.0)
+            minimum_block = entropy_map(str(path), 64)
+            self.assertEqual(minimum_block["block_size"], 64)
+            self.assertEqual(minimum_block["total_blocks"], 16)
+            self.assertEqual(minimum_block["returned_blocks"], 16)
+            self.assertEqual(minimum_block["blocks"][-1]["size"], 40)
+            self.assertGreaterEqual(minimum_block["max_entropy"], 0.0)
+            for bad_size in (1, 63):
+                with self.assertRaises(InvalidArgument):
+                    entropy_map(str(path), bad_size)
 
     def test_entropy_map_high_entropy_and_truncation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -362,7 +367,7 @@ class EntropyMapTests(FixtureTestCase):
 
     def test_entropy_map_errors(self) -> None:
         pe = self.path("fixture_pe64.exe")
-        for bad in (0, -5, "512", True, 1_048_577):
+        for bad in (0, 1, 63, -5, "512", True, 1_048_577):
             with self.assertRaises(InvalidArgument):
                 entropy_map(pe, bad)
         with self.assertRaises(FileAccessError):

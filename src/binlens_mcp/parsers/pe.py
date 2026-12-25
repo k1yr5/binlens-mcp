@@ -12,7 +12,12 @@ import struct
 from typing import Any
 
 from ..errors import BinaryFormatError
-from ..util import entropy, read_cstring, round_entropy
+from ..util import (
+    DEFAULT_ENTROPY_BUDGET_BYTES,
+    EntropyBudget,
+    read_cstring,
+    round_entropy,
+)
 
 IMAGE_FILE_MACHINE = {
     0x0000: "unknown",
@@ -102,8 +107,9 @@ RESOURCE_TYPES = {
     24: "MANIFEST",
 }
 
-MAX_IMPORT_DESCRIPTORS = 1024
-MAX_THUNKS_PER_DLL = 8192
+MAX_IMPORT_DESCRIPTORS = 512
+MAX_THUNKS_PER_DLL = 4096
+MAX_TOTAL_IMPORT_FUNCTIONS = 4096
 MAX_EXPORT_SYMBOLS = 10000
 MAX_RESOURCE_ENTRIES = 10000
 
@@ -324,6 +330,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
     # --- sections ---------------------------------------------------------
     sections: list[dict[str, Any]] = []
     raw_sections: list[dict[str, Any]] = []
+    entropy_budget = EntropyBudget(DEFAULT_ENTROPY_BUDGET_BYTES)
     for i in range(num_sections):
         off = section_table_off + i * 40
         name_raw, vsize, vaddr, raw_size, raw_ptr, _reloc_ptr, _lineno_ptr, _nreloc, _nlineno, chars = (
@@ -338,7 +345,10 @@ def parse_pe(data: bytes) -> dict[str, Any]:
                 raw_size=raw_size,
                 file_size=len(data),
             )
-        sec = {
+        ent_value, ent_sampled, ent_skipped = (
+            entropy_budget.entropy(data, raw_ptr, raw_size) if raw_size else (0.0, False, False)
+        )
+        sec: dict[str, Any] = {
             "index": i,
             "name": name,
             "virtual_address": vaddr,
@@ -347,8 +357,12 @@ def parse_pe(data: bytes) -> dict[str, Any]:
             "raw_size": raw_size,
             "characteristics": chars,
             "flags": _section_flags(chars),
-            "entropy": round_entropy(entropy(data[raw_ptr : raw_ptr + raw_size])) if raw_size else 0.0,
+            "entropy": round_entropy(ent_value),
         }
+        if ent_sampled:
+            sec["entropy_sampled"] = True
+        if ent_skipped:
+            sec["entropy_skipped"] = True
         sections.append(sec)
         raw_sections.append(sec)
 
@@ -380,20 +394,48 @@ def parse_pe(data: bytes) -> dict[str, Any]:
             raise _invalid(f"{what} RVA 0x{rva:x} does not map to file data", rva=rva)
         return off
 
+    def need_rva_region(rva: int, what: str) -> tuple[int, int]:
+        """Return (file offset, readable end) bounded by the mapped section/headers."""
+
+        if rva > 0:
+            for sec in raw_sections:
+                span = max(sec["virtual_size"], sec["raw_size"])
+                if sec["virtual_address"] <= rva < sec["virtual_address"] + span:
+                    delta = rva - sec["virtual_address"]
+                    if delta < sec["raw_size"]:
+                        off = sec["raw_offset"] + delta
+                        if 0 <= off < len(data):
+                            return off, min(len(data), sec["raw_offset"] + sec["raw_size"])
+                    break
+            if rva < size_of_headers and rva < len(data):
+                return rva, min(len(data), size_of_headers)
+        raise _invalid(f"{what} RVA 0x{rva:x} does not map to file data", rva=rva)
+
     # --- imports ----------------------------------------------------------
     imports: list[dict[str, Any]] = []
+    total_import_functions = 0
     imp_rva, imp_size = dir_rvas[1] if len(dir_rvas) > 1 else (0, 0)
     if imp_rva and imp_size:
-        desc_off = need_rva(imp_rva, "Import directory")
+        desc_off, desc_end = need_rva_region(imp_rva, "Import directory")
         terminated = False
-        for desc_index in range(MAX_IMPORT_DESCRIPTORS):
+        for desc_index in range(MAX_IMPORT_DESCRIPTORS + 1):
             off = desc_off + desc_index * 20
-            if off + 20 > len(data):
+            if off + 20 > desc_end:
                 raise _invalid("Truncated import descriptor", descriptor_index=desc_index, offset=off)
             oft, desc_ts, forwarder_chain, name_rva, ft = struct.unpack_from("<IIIII", data, off)
             if not (oft or desc_ts or forwarder_chain or name_rva or ft):
                 terminated = True
                 break
+            if desc_index >= MAX_IMPORT_DESCRIPTORS:
+                raise BinaryFormatError(
+                    f"PE import descriptor table exceeds limit ({MAX_IMPORT_DESCRIPTORS})",
+                    code="import_limit_exceeded",
+                    details={
+                        "limit": MAX_IMPORT_DESCRIPTORS,
+                        "limit_kind": "descriptors",
+                        "offset": off,
+                    },
+                )
             if name_rva == 0:
                 raise _invalid("Import descriptor has a null DLL name RVA", descriptor_index=desc_index)
             name_off = need_rva(name_rva, "Import DLL name")
@@ -403,11 +445,11 @@ def parse_pe(data: bytes) -> dict[str, Any]:
             table_rva = oft if oft else ft
             functions: list[dict[str, Any]] = []
             if table_rva:
-                thunk_off = need_rva(table_rva, f"Import thunk table for {dll_name}")
+                thunk_off, thunk_end = need_rva_region(table_rva, f"Import thunk table for {dll_name}")
                 thunk_terminated = False
-                for j in range(MAX_THUNKS_PER_DLL):
+                for j in range(MAX_THUNKS_PER_DLL + 1):
                     toff = thunk_off + j * thunk_size
-                    if toff + thunk_size > len(data):
+                    if toff + thunk_size > thunk_end:
                         raise _invalid(
                             f"Truncated thunk table for import DLL {dll_name}", dll=dll_name, thunk_index=j
                         )
@@ -418,6 +460,28 @@ def parse_pe(data: bytes) -> dict[str, Any]:
                     if value == 0:
                         thunk_terminated = True
                         break
+                    if j >= MAX_THUNKS_PER_DLL:
+                        raise BinaryFormatError(
+                            f"Import thunk table for {dll_name} exceeds per-DLL limit ({MAX_THUNKS_PER_DLL})",
+                            code="import_limit_exceeded",
+                            details={
+                                "limit": MAX_THUNKS_PER_DLL,
+                                "limit_kind": "thunks_per_dll",
+                                "dll": dll_name,
+                                "descriptor_index": desc_index,
+                            },
+                        )
+                    if total_import_functions >= MAX_TOTAL_IMPORT_FUNCTIONS:
+                        raise BinaryFormatError(
+                            f"PE import table exceeds total function limit ({MAX_TOTAL_IMPORT_FUNCTIONS})",
+                            code="import_limit_exceeded",
+                            details={
+                                "limit": MAX_TOTAL_IMPORT_FUNCTIONS,
+                                "limit_kind": "total_functions",
+                                "dll": dll_name,
+                                "descriptor_index": desc_index,
+                            },
+                        )
                     if value & ordinal_flag:
                         ordinal = value & 0xFFFF
                         functions.append({"name": None, "hint": None, "ordinal": ordinal})
@@ -431,6 +495,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
                         if not func_name:
                             raise _invalid("Empty imported function name", dll=dll_name, thunk_index=j)
                         functions.append({"name": func_name, "hint": hint, "ordinal": None})
+                    total_import_functions += 1
                 if not thunk_terminated:
                     raise _invalid(f"Unterminated thunk table for import DLL {dll_name}", dll=dll_name)
             imports.append({"dll": dll_name, "functions": functions})
@@ -555,6 +620,8 @@ def parse_pe(data: bytes) -> dict[str, Any]:
         "linker_version": f"{optional_major_minor[0]}.{optional_major_minor[1]}",
         "size_of_image": size_of_image,
         "size_of_headers": size_of_headers,
+        "entropy_limit_bytes": DEFAULT_ENTROPY_BUDGET_BYTES,
+        "entropy_limited": entropy_budget.limited,
         "pe_offset": e_lfanew,
         "optional_magic": f"0x{opt_magic:x}",
         "sections": sections,

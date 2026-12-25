@@ -189,7 +189,7 @@ class MCPPipeTests(MCPTestCase):
             self.assertEqual(by_name["strings"]["inputSchema"]["properties"]["min_len"]["default"], 4)
             self.assertIn("filter", by_name["strings"]["inputSchema"]["properties"])
             self.assertEqual(by_name["entropy_map"]["inputSchema"]["properties"]["block_size"]["default"], 4096)
-            self.assertEqual(by_name["entropy_map"]["inputSchema"]["properties"]["block_size"]["minimum"], 1)
+            self.assertEqual(by_name["entropy_map"]["inputSchema"]["properties"]["block_size"]["minimum"], 64)
             self.assertEqual(by_name["hexdump"]["inputSchema"]["properties"]["length"]["default"], 256)
             self.assertIn("anyOf", by_name["disasm"]["inputSchema"]["properties"]["symbol_or_offset"])
             self.assertEqual(by_name["diff"]["inputSchema"]["required"], ["a", "b"])

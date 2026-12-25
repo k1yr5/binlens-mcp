@@ -33,12 +33,19 @@ import re
 from typing import Any
 
 from .errors import BinLensError, InvalidArgument
+from .regex_safety import RegexSafetyError, compile_safe_regex
 from .util import check_path_argument, hex_addr, read_binary
 
 MAX_HITS_PER_PATTERN = 1000
 MAX_RULES = 1000
 MAX_PATTERNS_PER_RULE = 512
 MAX_PREVIEW_CHARS = 200
+MAX_CONDITION_LENGTH = 262_144
+MAX_CONDITION_TOKENS = 200_000
+MAX_CONDITION_DEPTH = 64
+MAX_CONDITION_INT_DIGITS = 9
+MAX_META_INT_DIGITS = 18
+MAX_REGEX_SCAN_BYTES = 16 * 1024 * 1024
 
 NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 PATTERN_ID_RE = re.compile(r"^\$[A-Za-z0-9_]+$")
@@ -294,7 +301,19 @@ def _parse_meta(section_lines: list[str], rule_name: str) -> dict[str, Any]:
         elif raw.lower() == "false":
             meta[key] = False
         elif re.fullmatch(r"-?\d+", raw):
-            meta[key] = int(raw)
+            digits = raw.lstrip("-")
+            if len(digits) > MAX_META_INT_DIGITS:
+                raise InvalidArgument(
+                    f"Rule {rule_name!r}: meta integer for {key} is too large",
+                    details={"rule": rule_name, "meta_key": key, "limit": MAX_META_INT_DIGITS},
+                )
+            try:
+                meta[key] = int(raw)
+            except ValueError as exc:
+                raise InvalidArgument(
+                    f"Rule {rule_name!r}: meta integer for {key} is invalid",
+                    details={"rule": rule_name, "meta_key": key},
+                ) from exc
         else:
             meta[key] = raw
     return meta
@@ -536,21 +555,29 @@ def _normalize_pattern(raw: Any, rule_name: str, auto_id: str | None = None) -> 
                 details={"rule": rule_name, "pattern_id": pid},
             )
         ascii_mode = True
-        # Regex is compiled here so invalid patterns fail with a rule-specific error.
+        # Regex is compiled here, with static anti-backtracking checks, so
+        # invalid or dangerous patterns fail with a rule-specific structured error.
         flags = (re.IGNORECASE if nocase else 0) | (re.MULTILINE if multiline else 0) | (re.DOTALL if dotall else 0)
         try:
-            compiled = re.compile(value, flags)
-        except re.error as exc:
+            compiled = compile_safe_regex(value, flags)
+        except RegexSafetyError as exc:
             raise InvalidArgument(
-                f"Rule {rule_name!r}: invalid regex in {pid}: {exc}",
-                details={"rule": rule_name, "pattern_id": pid, "error": str(exc)},
+                f"Rule {rule_name!r}: invalid or unsafe regex in {pid}: {exc}",
+                details={"rule": rule_name, "pattern_id": pid, "reason": str(exc)},
             ) from exc
-        if compiled.match("") is not None:
+        empty_hit = compiled.match("") is not None
+        if not empty_hit:
+            for probe in ("a", "A", "0", " ", "aa"):
+                match = compiled.search(probe)
+                if match is not None and match.start() == match.end():
+                    empty_hit = True
+                    break
+        if empty_hit:
             raise InvalidArgument(
                 f"Rule {rule_name!r}: regex in {pid} must not match the empty string",
                 details={"rule": rule_name, "pattern_id": pid},
             )
-    return {
+    result: dict[str, Any] = {
         "id": pid,
         "kind": kind_low,
         "value": value,
@@ -560,6 +587,9 @@ def _normalize_pattern(raw: Any, rule_name: str, auto_id: str | None = None) -> 
         "multiline": multiline,
         "dotall": dotall,
     }
+    if kind_low == "regex":
+        result["compiled"] = compiled
+    return result
 
 
 def _structured_patterns(raw: dict[str, Any], rule_name: str) -> list[dict[str, Any]]:
@@ -611,6 +641,11 @@ class _ConditionParser:
         self.condition = condition
         self.pattern_ids = pattern_ids
         self.rule_name = rule_name
+        if len(condition) > MAX_CONDITION_LENGTH:
+            raise InvalidArgument(
+                f"Rule {rule_name!r}: condition is too long ({len(condition)} characters; limit {MAX_CONDITION_LENGTH})",
+                details={"rule": rule_name, "length": len(condition), "limit": MAX_CONDITION_LENGTH},
+            )
         self.tokens: list[tuple[str, Any]] = []
         self.pos = 0
         self._tokenize()
@@ -618,8 +653,13 @@ class _ConditionParser:
     def _error(self, message: str) -> InvalidArgument:
         return InvalidArgument(
             f"Rule {self.rule_name!r}: invalid condition: {message}",
-            details={"rule": self.rule_name, "condition": self.condition},
+            details={"rule": self.rule_name, "condition": self.condition[:300]},
         )
+
+    def _emit(self, kind: str, value: Any) -> None:
+        if len(self.tokens) >= MAX_CONDITION_TOKENS:
+            raise self._error(f"condition has too many tokens (limit {MAX_CONDITION_TOKENS})")
+        self.tokens.append((kind, value))
 
     def _tokenize(self) -> None:
         s = self.condition
@@ -631,26 +671,31 @@ class _ConditionParser:
                 i += 1
                 continue
             if c == "(":
-                self.tokens.append(("LP", "("))
+                self._emit("LP", "(")
                 i += 1
             elif c == ")":
-                self.tokens.append(("RP", ")"))
+                self._emit("RP", ")")
                 i += 1
             elif c == "$":
                 m = re.match(r"\$[A-Za-z0-9_]+", s[i:])
                 if not m:
                     raise self._error("malformed pattern reference")
-                self.tokens.append(("REF", m.group(0)))
+                self._emit("REF", m.group(0))
                 i += len(m.group(0))
-            elif c.isdigit():
-                m = re.match(r"\d+", s[i:])
-                assert m is not None
-                self.tokens.append(("INT", int(m.group(0))))
-                i += len(m.group(0))
-            elif c.isalpha() or c == "_":
+            elif c.isascii() and c.isdigit():
+                m = re.match(r"[0-9]+", s[i:])
+                if not m:
+                    raise self._error("malformed integer literal")
+                digits = m.group(0)
+                if len(digits) > MAX_CONDITION_INT_DIGITS:
+                    raise self._error("integer literal is too large")
+                self._emit("INT", int(digits))
+                i += len(digits)
+            elif c.isascii() and (c.isalpha() or c == "_"):
                 m = re.match(r"[A-Za-z_][A-Za-z0-9_]*", s[i:])
-                assert m is not None
-                self.tokens.append(("IDENT", m.group(0)))
+                if not m:
+                    raise self._error("malformed identifier")
+                self._emit("IDENT", m.group(0))
                 i += len(m.group(0))
             else:
                 raise self._error(f"unexpected character {c!r}")
@@ -687,35 +732,39 @@ class _ConditionParser:
     def parse(self) -> tuple[Any, ...]:
         if not self.tokens:
             raise self._error("condition is empty")
-        node = self._parse_or()
+        node = self._parse_or(0)
         if self._peek() is not None:
             raise self._error(f"unexpected trailing token {self._peek()[1]!r}")
         return node
 
-    def _parse_or(self) -> tuple[Any, ...]:
-        nodes = [self._parse_and()]
+    def _parse_or(self, depth: int) -> tuple[Any, ...]:
+        nodes = [self._parse_and(depth)]
         while self._accept_kw("or"):
-            nodes.append(self._parse_and())
+            nodes.append(self._parse_and(depth))
         return nodes[0] if len(nodes) == 1 else ("or", nodes)
 
-    def _parse_and(self) -> tuple[Any, ...]:
-        nodes = [self._parse_not()]
+    def _parse_and(self, depth: int) -> tuple[Any, ...]:
+        nodes = [self._parse_not(depth)]
         while self._accept_kw("and"):
-            nodes.append(self._parse_not())
+            nodes.append(self._parse_not(depth))
         return nodes[0] if len(nodes) == 1 else ("and", nodes)
 
-    def _parse_not(self) -> tuple[Any, ...]:
+    def _parse_not(self, depth: int) -> tuple[Any, ...]:
         if self._accept_kw("not"):
-            return ("not", self._parse_not())
-        return self._parse_primary()
+            if depth + 1 > MAX_CONDITION_DEPTH:
+                raise self._error(f"condition is nested too deeply (limit {MAX_CONDITION_DEPTH})")
+            return ("not", self._parse_not(depth + 1))
+        return self._parse_primary(depth)
 
-    def _parse_primary(self) -> tuple[Any, ...]:
+    def _parse_primary(self, depth: int) -> tuple[Any, ...]:
         tok = self._peek()
         if tok is None:
             raise self._error("expected an expression")
         if tok[0] == "LP":
             self._take()
-            node = self._parse_or()
+            if depth + 1 > MAX_CONDITION_DEPTH:
+                raise self._error(f"condition is nested too deeply (limit {MAX_CONDITION_DEPTH})")
+            node = self._parse_or(depth + 1)
             self._expect("RP")
             return node
         if tok[0] == "REF":
@@ -828,7 +877,7 @@ def _normalize_rules(rules: Any) -> list[dict[str, Any]]:
         if stripped.startswith(("[", "{")):
             try:
                 decoded = json.loads(stripped)
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError, OverflowError):
                 decoded = None
             if isinstance(decoded, (list, dict)):
                 return _normalize_rules(decoded)
@@ -909,12 +958,14 @@ def _search_pattern(
     """Return (hits, truncated) for a single normalised pattern."""
 
     if pat["kind"] == "regex":
-        flags = (re.IGNORECASE if pat["nocase"] else 0) | (re.MULTILINE if pat["multiline"] else 0) | (re.DOTALL if pat["dotall"] else 0)
-        compiled = re.compile(pat["value"], flags)
-        assert text_data is not None
+        compiled = pat.get("compiled")
+        if compiled is None:
+            flags = (re.IGNORECASE if pat["nocase"] else 0) | (re.MULTILINE if pat["multiline"] else 0) | (re.DOTALL if pat["dotall"] else 0)
+            compiled = compile_safe_regex(pat["value"], flags)
+        text = text_data or ""
         hits: list[dict[str, Any]] = []
         truncated = False
-        for match in compiled.finditer(text_data):
+        for match in compiled.finditer(text):
             if match.start() == match.end():
                 continue
             if len(hits) >= MAX_HITS_PER_PATTERN:
@@ -982,7 +1033,8 @@ def scan_yara_lite(path: Any, rules: Any) -> dict[str, Any]:
     )
     needs_text = any(pat["kind"] == "regex" for rule in normalized for pat in rule["patterns"])
     lower_data = data.lower() if needs_lower else None
-    text_data = data.decode("latin-1") if needs_text else None
+    regex_scan_truncated = bool(needs_text and len(data) > MAX_REGEX_SCAN_BYTES)
+    text_data = data[:MAX_REGEX_SCAN_BYTES].decode("latin-1") if needs_text else None
 
     rule_results: list[dict[str, Any]] = []
     matched_rule_count = 0
@@ -1025,5 +1077,7 @@ def scan_yara_lite(path: Any, rules: Any) -> dict[str, Any]:
         "rule_count": len(rule_results),
         "matched_rule_count": matched_rule_count,
         "total_hits": total_hits,
+        "regex_scan_limit_bytes": MAX_REGEX_SCAN_BYTES,
+        "regex_scan_truncated": regex_scan_truncated,
         "rules": rule_results,
     }
