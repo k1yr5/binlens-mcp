@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "binlens-mcp"
+version = "0.1.0"
+description = "Reverse-engineer any binary from your coding agent, over MCP: pure-Python PE/ELF/Mach-O triage, strings, imports, entropy, IOCs, diff, and YARA-lite."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "binlens-mcp contributors" }]
+keywords = ["mcp", "model-context-protocol", "reverse-engineering", "binary-analysis", "pe", "elf", "macho", "malware-analysis", "ai-agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development :: Debuggers",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+[project.optional-dependencies]
+disasm = ["capstone>=5.0"]
+dev = ["pytest>=7.0", "capstone>=5.0"]
+
+[project.scripts]
+binlens = "binlens_mcp.cli:main"
+binlens-mcp = "binlens_mcp.cli:mcp_main"
+
+[project.urls]
+Homepage = "https://github.com/starforge-crew/binlens-mcp"
+Repository = "https://github.com/starforge-crew/binlens-mcp"
+Issues = "https://github.com/starforge-crew/binlens-mcp/issues"
+"Related: sentinel-rt" = "https://github.com/starforge-crew/sentinel-rt"
+"Related: skein" = "https://github.com/starforge-crew/skein"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

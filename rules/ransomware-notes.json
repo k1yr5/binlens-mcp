@@ -1,0 +1,186 @@
+{
+  "pack": "ransomware-notes",
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "RANSOM-001",
+      "name": "Ransom note filename: README-RESTORE",
+      "pattern": "(?i)README[-_]RESTORE(?:\\.[A-Za-z0-9]{1,6})?\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "filename", "readme-restore"],
+      "description": "Ransom-note filename README-RESTORE (also README_RESTORE.txt and similar). Ransomware binaries embed the name of the note they drop; a match points to note-creation code or an embedded note."
+    },
+    {
+      "id": "RANSOM-002",
+      "name": "Ransom note filename: DECRYPT_INSTRUCTIONS",
+      "pattern": "(?i)DECRYPT[-_ ]?INSTRUCTIONS(?:\\.[A-Za-z0-9]{1,6})?\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "filename", "decrypt-instructions"],
+      "description": "Ransom-note filename DECRYPT_INSTRUCTIONS with .txt, .html, or another short extension. Hyphen, underscore, space, or no separator between the words also matches."
+    },
+    {
+      "id": "RANSOM-003",
+      "name": "Ransom note filename: HOW_TO_DECRYPT",
+      "pattern": "(?i)HOW[-_ ]TO[-_ ]DECRYPT(?:[-_ ][A-Za-z0-9]{1,12})?(?:\\.[A-Za-z0-9]{1,6})?\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "filename", "how-to-decrypt"],
+      "description": "Ransom-note filename HOW_TO_DECRYPT, for example HOW_TO_DECRYPT.txt or HOW-TO-DECRYPT-FILES.html. One of the most common note names across ransomware families."
+    },
+    {
+      "id": "RANSOM-004",
+      "name": "Ransom note filename: RESTORE-MY-FILES",
+      "pattern": "(?i)RESTORE[-_ ]MY[-_ ]FILES(?:\\.[A-Za-z0-9]{1,6})?\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "filename", "restore-my-files", "lockbit"],
+      "description": "Ransom-note filename RESTORE-MY-FILES, for example Restore-My-Files.txt as dropped by LockBit."
+    },
+    {
+      "id": "RANSOM-005",
+      "name": "Ransom note filename: _readme.txt (STOP/DJVU)",
+      "pattern": "(?i)(?<![A-Za-z0-9])_readme\\.txt\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "filename", "stop-djvu"],
+      "description": "Ransom-note filename _readme.txt with a leading underscore, the marker note of the STOP/DJVU family. Plain README.txt is deliberately not matched because legitimate software ships it."
+    },
+    {
+      "id": "RANSOM-006",
+      "name": "Family-branded ransom note names (Ryuk, Clop, Conti)",
+      "pattern": "(?i)ryukreadme|clopreadme|conti_readme",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "filename", "ryuk", "clop", "conti"],
+      "description": "Family-branded ransom-note names: RyukReadMe.txt (Ryuk), ClopReadMe.txt (Clop), and CONTI_README.txt (Conti)."
+    },
+    {
+      "id": "RANSOM-007",
+      "name": "Lock-themed ransomware extension (.locked, .lockbit, .locky)",
+      "pattern": "(?i)\\.(?!un|bl)[a-z0-9_-]{0,16}lock(?:ed|bit|y)\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "extension", "file-encryption", "locked"],
+      "description": "Lock-themed ransomware file extension: .locked, .lockbit, .locky, and prefixed variants of up to 16 characters such as .file_locked. Negative lookahead excludes the benign .unlocked and .blocked."
+    },
+    {
+      "id": "RANSOM-008",
+      "name": "Encrypted-themed ransomware extension (.encrypted)",
+      "pattern": "(?i)\\.(?!un)[a-z0-9_-]{0,16}encrypted[0-9]{0,4}\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "extension", "file-encryption", "encrypted"],
+      "description": "Encrypted-themed ransomware file extension: .encrypted, .encrypted1, and prefixed variants such as .files_encrypted. The negative lookahead excludes the benign .unencrypted."
+    },
+    {
+      "id": "RANSOM-009",
+      "name": "Generic ransomware extension tokens (.crypt, .enc, .cryptolocker)",
+      "pattern": "(?i)\\.(?:cryptolocker|crypt(?:ed|o)?|enc)\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["ransomware", "extension", "file-encryption", "heuristic"],
+      "description": "Short generic ransomware extension tokens: .crypt, .crypted, .crypto, .cryptolocker, and .enc. Heuristic and dual-use; corroborate with ransom-note strings, high entropy, or other findings from this pack."
+    },
+    {
+      "id": "RANSOM-010",
+      "name": "Ransom note phrase: \"your files ... encrypted\"",
+      "pattern": "(?i)(?:all (?:of )?)?your (?:important |personal |critical )?files (?:have been |are |were |has been )?encrypted",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "extortion", "phrase"],
+      "description": "Canonical ransom-note phrase such as 'All your files are encrypted', 'all of your important files were encrypted', or 'your files have been encrypted'. Present in dropped notes and in binaries that generate them."
+    },
+    {
+      "id": "RANSOM-011",
+      "name": "Ransom note phrase: \"to decrypt your files\"",
+      "pattern": "(?i)(?:how )?to decrypt (?:your|all|the) (?:files|data)",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "phrase", "decrypt-instructions"],
+      "description": "Ransom-note instruction phrase such as 'to decrypt your files' or 'how to decrypt your data'. Deliberately limited to the verb decrypt so ordinary backup and data-recovery help text does not match."
+    },
+    {
+      "id": "RANSOM-012",
+      "name": "Ransom note phrase: crypto payment demand",
+      "pattern": "(?i)(?:send|pay|payment)[^\\x00]{0,48}\\b(?:bitcoin|btc|monero|xmr)\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "phrase", "payment-demand"],
+      "description": "Payment-demand phrase linking send, pay, or payment with Bitcoin or Monero within 48 characters, for example 'send 0.25 Bitcoin'. Heuristic: legitimate cryptocurrency documentation and wallet software can contain similar wording."
+    },
+    {
+      "id": "RANSOM-013",
+      "name": "Ransom note phrase: \"do not rename encrypted files\"",
+      "pattern": "(?i)do not (?:rename|modify|move|delete)[^\\x00]{0,32}(?:encrypted|locked) files",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "phrase", "warning"],
+      "description": "Ransom-note warning such as 'Do not rename encrypted files' or 'do not modify locked files'. Notes warn victims that renaming encrypted files breaks decryption."
+    },
+    {
+      "id": "RANSOM-014",
+      "name": "Ransom contact onion address",
+      "pattern": "(?i)\\b(?:[a-z2-7]{56}|[a-z2-7]{16})\\.onion\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "onion", "tor", "contact"],
+      "description": "Tor .onion address (v3 or legacy v2) in a ransom-note or binary context, typically a negotiation portal, leak site, or payment support chat."
+    },
+    {
+      "id": "RANSOM-015",
+      "name": "Bitcoin wallet address",
+      "pattern": "\\b(?:bc1[a-z0-9]{25,59}|BC1[A-Z0-9]{25,59}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["ransomware", "payment", "crypto-wallet", "bitcoin"],
+      "description": "Bitcoin wallet address: Bech32/Bech32m (bc1... with 25-59 following characters, covering P2WPKH, P2WSH, and P2TR) or legacy Base58Check (starting with 1 or 3, 26-35 characters). The Base58 branch is case-sensitive, so do not apply case-insensitive matching to it. Validate before acting; random Base58-looking strings can match the legacy branch."
+    },
+    {
+      "id": "RANSOM-016",
+      "name": "Ethereum-style wallet address",
+      "pattern": "\\b0x[a-fA-F0-9]{40}\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["ransomware", "payment", "crypto-wallet", "ethereum"],
+      "description": "Ethereum-style wallet address (0x followed by 40 hexadecimal characters). Also matches EVM-compatible chain addresses and occasionally 20-byte hexadecimal constants, so confirm the context."
+    },
+    {
+      "id": "RANSOM-017",
+      "name": "Monero wallet address",
+      "pattern": "\\b4[0-9AB][1-9A-HJ-NP-Za-km-z]{93}\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["ransomware", "payment", "crypto-wallet", "monero"],
+      "description": "Monero standard wallet address (starts with 4, 95 Base58 characters in total). Integrated (106-character) and subaddress (starting with 8) forms are not matched."
+    },
+    {
+      "id": "RANSOM-018",
+      "name": "Double-extortion leak threat phrase",
+      "pattern": "(?i)(?:(?:we will|we'll|will) (?:publish|release|leak|sell)[^\\x00]{0,40}(?:your|stolen|encrypted|private|confidential) (?:data|files|documents|databases)|(?:your |all your )?(?:data|files|documents|databases) will be (?:published|released|leaked|sold))",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["ransomware", "ransom-note", "double-extortion", "leak-threat", "phrase"],
+      "description": "Double-extortion threat such as 'we will publish your data' or 'your files will be released'. Indicates leak-site pressure on top of file encryption."
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "pack": "crypto-constants",
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "CRYPTO-001",
+      "name": "AES S-box prefix",
+      "pattern": "\\x63\\x7c\\x77\\x7b\\xf2\\x6b\\x6f\\xc5\\x30\\x01\\x67\\x2b\\xfe\\xd7\\xab\\x76\\xca\\x82\\xc9\\x7d\\xfa\\x59\\x47\\xf0\\xad\\xd4\\xa2\\xaf\\x9c\\xa4\\x72\\xc0",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "low",
+      "tags": ["crypto", "aes", "s-box", "block-cipher"],
+      "description": "First 32 bytes of the AES forward S-box (63 7c 77 7b f2 6b 6f c5 30 01 67 2b fe d7 ab 76 ca 82 c9 7d fa 59 47 f0 ad d4 a2 af 9c a4 72 c0). Indicates an AES implementation, typically right before the 256-byte table; dual-use (AES is everywhere, including ransomware)."
+    },
+    {
+      "id": "CRYPTO-002",
+      "name": "SHA-256 initial hash constants (H0-H7)",
+      "pattern": "(?:\\x67\\xe6\\x09\\x6a\\x85\\xae\\x67\\xbb\\x72\\xf3\\x6e\\x3c\\x3a\\xf5\\x4f\\xa5\\x7f\\x52\\x0e\\x51\\x8c\\x56\\x05\\x9b\\xab\\xd9\\x83\\x1f\\x19\\xcd\\xe0\\x5b|\\x6a\\x09\\xe6\\x67\\xbb\\x67\\xae\\x85\\x3c\\x6e\\xf3\\x72\\xa5\\x4f\\xf5\\x3a\\x51\\x0e\\x52\\x7f\\x9b\\x05\\x68\\x8c\\x1f\\x83\\xd9\\xab\\x5b\\xe0\\xcd\\x19)",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "low",
+      "tags": ["crypto", "hash", "sha256", "sha-2"],
+      "description": "SHA-256 initial hash values H0-H7 (6a09e667 bb67ae85 3c6ef372 a54ff53a 510e527f 9b05688c 1f83d9ab 5be0cd19, the fractional parts of the square roots of the first eight primes). The first alternative is the little-endian layout emitted by compilers for x86/x64/ARM; the second is the big-endian layout used by some byte-array tables."
+    },
+    {
+      "id": "CRYPTO-003",
+      "name": "MD5 initial state constants (A-D)",
+      "pattern": "\\x01\\x23\\x45\\x67\\x89\\xab\\xcd\\xef\\xfe\\xdc\\xba\\x98\\x76\\x54\\x32\\x10",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "info",
+      "tags": ["crypto", "hash", "md5", "weak-hash"],
+      "description": "MD5 initial state A=0x67452301, B=0xefcdab89, C=0x98badcfe, D=0x10325476 stored little-endian as defined by RFC 1321 (01 23 45 67 89 ab cd ef fe dc ba 98 76 54 32 10). Indicates an MD5 implementation. MD5 is a weak hash used for checksums, licence checks, and some malware hashing routines."
+    },
+    {
+      "id": "CRYPTO-004",
+      "name": "ChaCha20 sigma constant (\"expand 32-byte k\")",
+      "pattern": "expand 32-byte k",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["crypto", "chacha20", "stream-cipher", "salsa20-family"],
+      "description": "Sigma constant of ChaCha20 (and of 32-byte-key Salsa20), stored as the four 32-bit words 0x61707865 0x3320646e 0x79622d32 0x6b206574. Common in TLS stacks, but also a favourite of ransomware and C2 implants for file and network encryption."
+    },
+    {
+      "id": "CRYPTO-005",
+      "name": "RC4 / ARCFOUR algorithm name strings",
+      "pattern": "[Rr][Cc]4|[Aa][Rr][Cc]4|[Aa][Rr][Cc][Ff][Oo][Uu][Rr]",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["crypto", "rc4", "arcfour", "stream-cipher", "name-string"],
+      "description": "Algorithm name strings for RC4 / ARCFOUR / ARC4, for example OpenSSL's RC4_set_key or cipher names in managed code. RC4 has no fixed magic constant, so name strings are its only reliable byte-level marker; code-level confirmation needs disassembly (two 256-byte swap loops, loop bound 0x100, 0xFF mask, XOR keystream)."
+    },
+    {
+      "id": "CRYPTO-006",
+      "name": "RC4 S-box identity seed (00..0F)",
+      "pattern": "\\x00\\x01\\x02\\x03\\x04\\x05\\x06\\x07\\x08\\x09\\x0a\\x0b\\x0c\\x0d\\x0e\\x0f",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "info",
+      "tags": ["crypto", "rc4", "s-box", "heuristic"],
+      "description": "First 16 bytes of an identity byte permutation (00 01 02 ... 0F), the seed layout of an RC4 S-box initialiser or test vector. Low confidence: identity tables also appear in lookup tables and test data, so confirm with disassembly before attributing RC4."
+    }
+  ]
+}

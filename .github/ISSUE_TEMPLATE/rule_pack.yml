@@ -1,0 +1,115 @@
+name: Rule pack issue or proposal
+description: Report a false positive or missed detection, or propose a new rule or pack for rules/.
+title: "[Rule pack]: "
+labels: ["rules", "triage"]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rule packs live in `rules/` and follow the schema in `rules/README.md`. Pack entries are
+        matched by `scan_yara_lite` after translation (see "Adapting to scan_yara_lite" in that
+        README). Never attach live malware, victim data, or sensitive indicators; a short synthetic
+        byte snippet, a SHA-256, or a link to a public benign sample is enough.
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of report is this?
+      options:
+        - False positive (a rule matched benign content)
+        - Missed detection (a rule should have matched)
+        - New rule for an existing pack
+        - New pack proposal
+        - Schema, documentation, or tooling improvement
+    validations:
+      required: true
+
+  - type: dropdown
+    id: pack
+    attributes:
+      label: Related pack
+      options:
+        - packers.json
+        - crypto-constants.json
+        - suspicious-apis.json
+        - network-indicators.json
+        - ransomware-notes.json
+        - New pack
+        - Not pack-specific
+    validations:
+      required: true
+
+  - type: input
+    id: rule-id
+    attributes:
+      label: Rule ID (if applicable)
+      description: Existing rule ID such as PACK-001, or the proposed ID for a new rule.
+      placeholder: "RANSOM-007"
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: One or two sentences describing the issue or proposal.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Evidence or sample context
+      description: For false positives, quote the benign content that matched. For missed detections, show the bytes or string that should match. Hash or link samples instead of uploading files.
+      placeholder: |
+        Matched text: "auto.unlocked"
+        Expected: no match; .unlocked must stay excluded
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed-rule
+    attributes:
+      label: Proposed rule JSON (for new or changed rules)
+      description: Use the nine-field schema from rules/README.md (id, name, pattern, type, encoding, severity, tags, description).
+      render: json
+      placeholder: |
+        {
+          "id": "PACK-017",
+          "name": "Example marker",
+          "pattern": "EXAMPLE",
+          "type": "literal",
+          "encoding": "ascii",
+          "severity": "medium",
+          "tags": ["packer", "example"],
+          "description": "What this marker means and where it can false-positive."
+        }
+
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation performed
+      description: Positives tested, benign look-alikes checked, scanner compatibility (literal vs regex, ASCII vs UTF-16LE), and whether README counts and CHANGELOG were updated.
+      placeholder: |
+        Positive: synthetic file containing "EXAMPLE" matched.
+        Negative: benign file containing "example" did not match.
+        Tested with scan_yara_lite after translation to structured rules.
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Public documentation, vendor pages, or research that supports the marker or behaviour. Optional.
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I did not attach live malware, victim data, or sensitive indicators.
+          required: true
+        - label: "Any proposed rule follows the schema in rules/README.md, keeps patterns ASCII-only with \\xNN byte escapes, and bounds its repetitions."
+          required: true
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

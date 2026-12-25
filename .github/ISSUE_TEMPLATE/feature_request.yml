@@ -1,0 +1,91 @@
+name: Feature request
+description: Suggest a new capability, tool, parser improvement, or output change for binlens-mcp.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve binlens-mcp. Describe the binary-analysis problem first, then the
+        change you would like to see. For new detection rules or rule pack changes, use the rule
+        pack template instead.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Pre-flight checks
+      options:
+        - label: I searched existing issues and did not find the same request.
+          required: true
+        - label: I checked the documentation to confirm this is not already supported.
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to learn about a binary, and what stops you today?
+      placeholder: "Example: When triaging a Mach-O universal binary, I cannot tell which slice has which architecture."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What should binlens-mcp do? Include tool names, CLI flags, or output fields if you have a concrete API in mind.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - New MCP tool or CLI command
+        - Existing tool or CLI command
+        - PE parser
+        - ELF parser
+        - Mach-O parser
+        - Rule scanner / rule packs
+        - Strings, imports, entropy, IOCs, or diff
+        - Disassembly (optional capstone)
+        - MCP server / protocol
+        - CLI / output formatting
+        - Packaging / performance
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Example usage or desired output
+      description: Show the call and the JSON or text you would expect.
+      render: shell
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried, related tools, or designs you rejected.
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Project constraints
+      options:
+        - label: I understand the runtime should stay Python-standard-library only, with no new mandatory dependencies, and that samples are never executed.
+          required: false
+        - label: I can help implement this (optional).
+          required: false
+
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

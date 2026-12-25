@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package (core, no runtime dependencies)
+        run: python -m pip install -e .
+
+      - name: Byte-compile sources and tests
+        run: python -m compileall -q src tests
+
+      - name: Run tests without optional capstone
+        run: python -m unittest discover -s tests -v
+
+      - name: Install optional capstone
+        run: python -m pip install "capstone>=5.0"
+
+      - name: Run tests with optional capstone
+        run: python -m unittest discover -s tests -v
+
+      - name: Generate fixtures and smoke-test console scripts
+        shell: bash
+        run: |
+          python tests/fixtures/gen_fixtures.py --out build/fixtures
+          binlens --version
+          binlens triage build/fixtures/fixture_pe64.exe --json > /dev/null
+          binlens imports build/fixtures/fixture_elf64
+          python - <<'PY'
+          import json, subprocess, sys
+          requests = [
+              {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}}},
+              {"jsonrpc": "2.0", "method": "notifications/initialized"},
+              {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+              {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "triage", "arguments": {"path": "build/fixtures/fixture_pe64.exe"}}},
+          ]
+          payload = "\n".join(json.dumps(r) for r in requests) + "\n"
+          proc = subprocess.run(["binlens-mcp", "serve"], input=payload, text=True, capture_output=True, timeout=30, check=True)
+          responses = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+          assert len(responses) == 3, responses
+          assert responses[0]["result"]["protocolVersion"] == "2024-11-05"
+          names = [t["name"] for t in responses[1]["result"]["tools"]]
+          assert "triage" in names and "scan_yara_lite" in names, names
+          assert responses[2]["result"]["structuredContent"]["format"] == "PE"
+          print("MCP smoke test OK:", len(names), "tools")
+          PY

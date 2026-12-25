@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "binlens": {
+        "type": "local",
+        "command": ["binlens-mcp", "serve"],
+        "protocol": "legacy"
+      }
+    }
+  }
+}

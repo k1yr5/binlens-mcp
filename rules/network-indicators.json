@@ -1,0 +1,106 @@
+{
+  "pack": "network-indicators",
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "NET-001",
+      "name": "Embedded HTTP(S) URL",
+      "pattern": "(?i)\\bhttps?://[A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%-]{4,512}",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["network", "url", "http", "c2"],
+      "description": "Embedded HTTP(S) URL. Common in benign software (docs, update endpoints, help links), so treat it as a lead: prioritise URLs that use raw IP literals, unusual ports, short-lived or look-alike domains, or paths that carry query data."
+    },
+    {
+      "id": "NET-002",
+      "name": "HTTP User-Agent header string",
+      "pattern": "(?i)User-Agent\\s*:\\s*[\\x20-\\x7e]{3,120}",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["network", "http", "user-agent"],
+      "description": "Literal HTTP User-Agent header embedded in the binary. Common in HTTP clients and libraries; interesting when paired with hardcoded C2 URLs or non-browser User-Agent values."
+    },
+    {
+      "id": "NET-003",
+      "name": "Hardcoded browser User-Agent (Windows Chrome/Chromium style)",
+      "pattern": "Mozilla/5\\.0 \\(Windows NT (?:6\\.[1-3]|10\\.0)(?:; (?:Win64; x64|WOW64))?\\) AppleWebKit/537\\.36",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["network", "http", "user-agent", "spoofing"],
+      "description": "Hardcoded browser User-Agent string in Chrome/Edge/Chromium style on Windows 7-10, for example 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/... Safari/537.36'. Legitimate applications usually rely on the platform HTTP stack, so a hardcoded browser UA in a small binary often belongs to a downloader or HTTP C2 client imitating a browser."
+    },
+    {
+      "id": "NET-004",
+      "name": "Telegram Bot API endpoint with token",
+      "pattern": "(?i)api\\.telegram\\.org/(?:bot|file/bot)[0-9]{6,15}:[A-Za-z0-9_-]{30,64}",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["network", "telegram", "bot-api", "c2", "exfiltration"],
+      "description": "Complete Telegram Bot API endpoint including a bot token, for example https://api.telegram.org/bot<id>:<token>/sendMessage. Malware uses Telegram bots for C2, command retrieval, and data exfiltration. A full token is directly actionable: revoke it through BotFather."
+    },
+    {
+      "id": "NET-005",
+      "name": "Telegram Bot API host reference",
+      "pattern": "(?i)api\\.telegram\\.org",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["network", "telegram", "bot-api", "c2"],
+      "description": "Telegram Bot API host name without the token (the token may be split, encrypted, or assembled at runtime). Used by Telegram-based C2 and exfiltrators, and also by legitimate bot integrations."
+    },
+    {
+      "id": "NET-006",
+      "name": "Telegram bot token path fragment",
+      "pattern": "\\bbot[0-9]{6,15}:[A-Za-z0-9_-]{30,64}",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["network", "telegram", "bot-api", "token", "c2"],
+      "description": "Telegram bot token path fragment (bot<id>:<secret>) without the API host. Catches tokens stored separately from api.telegram.org. Treat every match as a leaked credential and revoke it."
+    },
+    {
+      "id": "NET-007",
+      "name": "Tor v3 onion service address",
+      "pattern": "(?i)\\b[a-z2-7]{56}\\.onion\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["network", "tor", "onion", "c2", "darknet"],
+      "description": "Tor v3 onion service address (56 base32 characters followed by .onion). Indicates a Tor-hidden endpoint, typically a ransomware negotiation or leak site, criminal market, or C2 panel."
+    },
+    {
+      "id": "NET-008",
+      "name": "Tor v2 onion service address (legacy)",
+      "pattern": "(?i)\\b[a-z2-7]{16}\\.onion\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["network", "tor", "onion", "c2", "darknet"],
+      "description": "Legacy Tor v2 onion service address (16 base32 characters followed by .onion). v2 was retired in 2021, so a match suggests older tooling, archived text, or test data."
+    },
+    {
+      "id": "NET-009",
+      "name": "Stratum mining protocol URL",
+      "pattern": "(?i)stratum2?\\+(?:tcp|ssl|tls)://[A-Za-z0-9._-]+(?::[0-9]{1,5})?",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["network", "cryptomining", "stratum", "mining-pool"],
+      "description": "Stratum mining protocol URL (stratum+tcp, stratum+ssl, stratum+tls, or NiceHash's stratum2+tcp) with pool host and optional port. Strong indicator of a cryptocurrency miner, and also matches pool configuration strings embedded in loaders and mining scripts."
+    },
+    {
+      "id": "NET-010",
+      "name": "Stratum / Ethash mining JSON-RPC methods",
+      "pattern": "mining\\.(?:subscribe|authorize|submit|notify|configure)|eth_submit(?:Login|Hashrate)",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["network", "cryptomining", "stratum", "jsonrpc", "mining-pool"],
+      "description": "JSON-RPC method names spoken by Stratum miners: mining.subscribe, mining.authorize, mining.submit, mining.notify, mining.configure, plus the Ethash variants eth_submitLogin and eth_submitHashrate. Found in mining clients, bundled droppers, and proxy malware."
+    }
+  ]
+}

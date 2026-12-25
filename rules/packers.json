@@ -1,0 +1,166 @@
+{
+  "pack": "packers",
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "PACK-001",
+      "name": "UPX section names (UPX0/UPX1/UPX2)",
+      "pattern": "UPX[0-3]\\x00",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "upx", "section-name"],
+      "description": "Section names UPX0, UPX1, or UPX2 written by the UPX executable packer. UPX0 is normally a zero-filled virtual section and UPX1 holds the compressed payload."
+    },
+    {
+      "id": "PACK-002",
+      "name": "UPX! magic",
+      "pattern": "UPX!",
+      "type": "literal",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "upx", "signature"],
+      "description": "Four-byte UPX! signature written by the UPX packer in its header l_info field and trailer. Strongest when it appears next to UPX0/UPX1 section names or a high-entropy tail."
+    },
+    {
+      "id": "PACK-003",
+      "name": "UPX copyright banner",
+      "pattern": "\\$Info: This file is packed with the UPX executable packer http://upx\\.sourceforge\\.net \\$",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "upx", "banner"],
+      "description": "UPX banner string embedded in the packer stub ('$Info: This file is packed with the UPX executable packer http://upx.sourceforge.net $')."
+    },
+    {
+      "id": "PACK-004",
+      "name": "MPRESS section names (.MPRESS1/.MPRESS2)",
+      "pattern": "\\.MPRESS[12]",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "mpress", "section-name"],
+      "description": "Section names .MPRESS1 and .MPRESS2 created by the MPRESS executable packer. Both names fill the full 8-byte PE section-name field, so no NUL terminator follows."
+    },
+    {
+      "id": "PACK-005",
+      "name": "ASPack section names (.aspack/.adata)",
+      "pattern": "\\.(?:aspack\\x00|adata\\x00\\x00)",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "aspack", "section-name"],
+      "description": "Section names .aspack and .adata used by ASPack, including the NUL padding of the fixed 8-byte PE section-name field. The pair together is more specific than .adata alone."
+    },
+    {
+      "id": "PACK-006",
+      "name": "ASPack product marker",
+      "pattern": "ASPack",
+      "type": "literal",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "aspack", "signature"],
+      "description": "ASPack product name emitted by ASPack (for example in the loader stub, overlay, or version resource). Supporting evidence next to the .aspack/.adata section names."
+    },
+    {
+      "id": "PACK-007",
+      "name": "Themida/WinLicense section names (.themida/.winlice)",
+      "pattern": "\\.(?:themida|winlice)",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "high",
+      "tags": ["packer", "protector", "themida", "winlicense", "section-name"],
+      "description": "Section names .themida and .winlice used by the Oreans Themida and WinLicense protectors. Both names fill all 8 bytes of the PE section-name field."
+    },
+    {
+      "id": "PACK-008",
+      "name": "Themida/WinLicense/Oreans product names",
+      "pattern": "Themida|WinLicense|Oreans",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["packer", "protector", "themida", "winlicense", "oreans", "signature"],
+      "description": "Product and vendor names of the Oreans Themida / WinLicense protectors, usually stored in the PE resource directory (version info, dialogs) or in loader strings. Checked in ASCII and UTF-16LE."
+    },
+    {
+      "id": "PACK-009",
+      "name": "VMProtect section names (.vmp0/.vmp1/.vmp2)",
+      "pattern": "\\.vmp[0-9]",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "high",
+      "tags": ["packer", "protector", "vmprotect", "section-name"],
+      "description": "Section names .vmp0, .vmp1, and .vmp2 created by the VMProtect protector."
+    },
+    {
+      "id": "PACK-010",
+      "name": "VMProtect product marker",
+      "pattern": "VMProtect",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["packer", "protector", "vmprotect", "signature"],
+      "description": "VMProtect product name. Also matches the VMProtectSDK32.dll and VMProtectSDK64.dll runtime import names used by protected applications."
+    },
+    {
+      "id": "PACK-011",
+      "name": "NsPack section names (.nsp0/.nsp1/.nsp2)",
+      "pattern": "\\.nsp[0-9]",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "nspack", "section-name"],
+      "description": "Section names .nsp0, .nsp1, and .nsp2 created by the NsPack (North Star) packer."
+    },
+    {
+      "id": "PACK-012",
+      "name": "NsPack product marker",
+      "pattern": "NsPack",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["packer", "nspack", "signature"],
+      "description": "NsPack product name left in the loader stub or version information."
+    },
+    {
+      "id": "PACK-013",
+      "name": "PECompact section names (PEC2/PEC2TO/PEC2MO)",
+      "pattern": "PEC2(?:TO|MO)?\\x00",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "pecompact", "section-name"],
+      "description": "Section names PEC2, PEC2TO, and PEC2MO created by PECompact 2.x, matched together with their NUL padding."
+    },
+    {
+      "id": "PACK-014",
+      "name": "PECompact product marker",
+      "pattern": "PECompact",
+      "type": "literal",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "pecompact", "signature"],
+      "description": "PECompact product name embedded in the loader stub or version resource."
+    },
+    {
+      "id": "PACK-015",
+      "name": "Enigma Protector section names (.enigma1/.enigma2)",
+      "pattern": "\\.enigma[0-9]",
+      "type": "regex",
+      "encoding": "ascii",
+      "severity": "medium",
+      "tags": ["packer", "protector", "enigma", "section-name"],
+      "description": "Section names .enigma1 and .enigma2 created by The Enigma Protector."
+    },
+    {
+      "id": "PACK-016",
+      "name": "Enigma Protector product and vendor strings",
+      "pattern": "Enigma ?[Pp]rotector|enigmaprotector\\.com",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["packer", "protector", "enigma", "signature"],
+      "description": "The Enigma Protector product name (for example 'The Enigma Protector') and vendor domain strings embedded in protected files."
+    }
+  ]
+}

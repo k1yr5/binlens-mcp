@@ -1,0 +1,156 @@
+{
+  "pack": "suspicious-apis",
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "API-001",
+      "name": "VirtualAllocEx (remote memory allocation)",
+      "pattern": "VirtualAllocEx",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["api", "win32", "process-injection", "process-hollowing", "cluster:process-injection", "cluster:process-hollowing"],
+      "description": "VirtualAllocEx (kernel32) allocates memory inside another process. Member of the process-injection cluster together with WriteProcessMemory and CreateRemoteThread; all three present is high-confidence remote shellcode injection. Also a building block of process hollowing. Also matches VirtualAllocExNuma."
+    },
+    {
+      "id": "API-002",
+      "name": "WriteProcessMemory (cross-process write)",
+      "pattern": "WriteProcessMemory",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["api", "win32", "process-injection", "process-hollowing", "cluster:process-injection", "cluster:process-hollowing"],
+      "description": "WriteProcessMemory (kernel32) writes bytes into another process's address space. Core member of the process-injection cluster (with VirtualAllocEx and CreateRemoteThread) and of process hollowing (with NtUnmapViewOfSection and SetThreadContext). Used legitimately by debuggers, profilers, and sandboxes, so read it together with the other cluster members."
+    },
+    {
+      "id": "API-003",
+      "name": "CreateRemoteThread (remote thread start)",
+      "pattern": "CreateRemoteThread",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["api", "win32", "process-injection", "cluster:process-injection"],
+      "description": "CreateRemoteThread (kernel32) starts a thread in another process, typically pointing at injected shellcode. Completes the process-injection cluster with VirtualAllocEx and WriteProcessMemory. Also matches CreateRemoteThreadEx."
+    },
+    {
+      "id": "API-004",
+      "name": "NtUnmapViewOfSection / ZwUnmapViewOfSection (process hollowing)",
+      "pattern": "NtUnmapViewOfSection|ZwUnmapViewOfSection",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["api", "ntdll", "process-hollowing", "cluster:process-hollowing"],
+      "description": "NtUnmapViewOfSection / ZwUnmapViewOfSection (ntdll) unmaps a view of a section. Classic process-hollowing step: start the target suspended, unmap its image, write a replacement PE with WriteProcessMemory, then SetThreadContext and ResumeThread. Ordinary applications rarely call it directly."
+    },
+    {
+      "id": "API-005",
+      "name": "SetThreadContext (thread context rewrite)",
+      "pattern": "SetThreadContext",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["api", "win32", "process-hollowing", "cluster:process-hollowing"],
+      "description": "SetThreadContext (kernel32) rewrites a thread's registers, including the instruction pointer. In process hollowing it redirects the suspended entry thread to the injected image; debuggers also use it for breakpoints and single-stepping, so judge it with the rest of the process-hollowing cluster."
+    },
+    {
+      "id": "API-006",
+      "name": "ResumeThread (resume suspended thread)",
+      "pattern": "ResumeThread",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["api", "win32", "process-hollowing", "cluster:process-hollowing"],
+      "description": "ResumeThread (kernel32) resumes a suspended thread, commonly after CreateProcess with CREATE_SUSPENDED or CreateRemoteThread with CREATE_SUSPENDED. Very common in debuggers and legitimate launchers, so low severity on its own; supporting evidence for the process-hollowing cluster."
+    },
+    {
+      "id": "API-007",
+      "name": "SetWindowsHookEx (global hook / keylogger)",
+      "pattern": "SetWindowsHookEx",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["api", "win32", "hooking", "keylogger", "cluster:windows-hook"],
+      "description": "SetWindowsHookEx (SetWindowsHookExA/W) installs a hook such as WH_KEYBOARD_LL or WH_MOUSE_LL to monitor input, or injects a DLL into other processes' message queues. Keyloggers and info-stealers rely on it; accessibility tools, macro utilities, and overlays use it legitimately."
+    },
+    {
+      "id": "API-008",
+      "name": "CryptEncrypt (CryptoAPI encryption)",
+      "pattern": "CryptEncrypt",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["api", "win32", "crypto", "ransomware", "cluster:crypto-api"],
+      "description": "CryptEncrypt (advapi32 CryptoAPI) encrypts data with a session key. Typical of ransomware file encryptors, usually next to CryptAcquireContext, CryptGenKey or CryptImportKey, and CryptGenRandom; also used by legitimate encryption software and some packers."
+    },
+    {
+      "id": "API-009",
+      "name": "IsDebuggerPresent (anti-debug check)",
+      "pattern": "IsDebuggerPresent",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["api", "win32", "anti-debug", "cluster:anti-debug"],
+      "description": "IsDebuggerPresent (kernel32) reads PEB->BeingDebugged. Extremely common in packers, protectors, and malware, but also in crash reporters, DRM, and game anti-cheat; combine with CheckRemoteDebuggerPresent and NtQueryInformationProcess for the anti-debug cluster."
+    },
+    {
+      "id": "API-010",
+      "name": "CheckRemoteDebuggerPresent (anti-debug check)",
+      "pattern": "CheckRemoteDebuggerPresent",
+      "type": "literal",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["api", "win32", "anti-debug", "cluster:anti-debug"],
+      "description": "CheckRemoteDebuggerPresent (kernel32) queries whether a process (often the current one) is being debugged. Companion of IsDebuggerPresent in anti-debug routines."
+    },
+    {
+      "id": "API-011",
+      "name": "NtQueryInformationProcess / ZwQueryInformationProcess (anti-debug queries)",
+      "pattern": "NtQueryInformationProcess|ZwQueryInformationProcess",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "low",
+      "tags": ["api", "ntdll", "anti-debug", "cluster:anti-debug"],
+      "description": "NtQueryInformationProcess / ZwQueryInformationProcess (ntdll) retrieves process information. Malware queries ProcessDebugPort (0x07), ProcessDebugObjectHandle (0x1E), and ProcessDebugFlags (0x1F) to detect debuggers. Also used by ordinary process and memory utilities."
+    },
+    {
+      "id": "API-012",
+      "name": "schtasks (Task Scheduler persistence)",
+      "pattern": "(?i)schtasks(?:\\.exe)?",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "medium",
+      "tags": ["command", "persistence", "scheduled-task", "cluster:scheduled-task"],
+      "description": "Reference to schtasks / schtasks.exe, the Windows Task Scheduler command-line tool. In malware look for /create /sc onlogon (or minute/hour) /tr <command> for persistence or /run to launch a payload. Installers and admin scripts also use it."
+    },
+    {
+      "id": "API-013",
+      "name": "vssadmin delete shadows (shadow-copy destruction)",
+      "pattern": "(?i)vssadmin(?:\\.exe)?[\"']?\\s+delete\\s+shadows\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["command", "ransomware", "defense-evasion", "shadow-copy", "cluster:recovery-inhibition"],
+      "description": "Command fragment that deletes volume shadow copies, for example 'vssadmin delete shadows /all /quiet' or 'vssadmin.exe Delete Shadows /All /Quiet'. Typical ransomware pre-encryption step to prevent restore from local snapshots. Rare in benign software."
+    },
+    {
+      "id": "API-014",
+      "name": "wmic shadowcopy delete (shadow-copy destruction)",
+      "pattern": "(?i)wmic(?:\\.exe)?[\"']?\\s+shadowcopy\\s+delete\\b",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["command", "ransomware", "defense-evasion", "shadow-copy", "cluster:recovery-inhibition"],
+      "description": "Command fragment 'wmic shadowcopy delete', which deletes shadow copies through WMIC. Used by ransomware and destructive scripts as an alternative to vssadmin; part of the recovery-inhibition cluster."
+    },
+    {
+      "id": "API-015",
+      "name": "bcdedit recovery tampering command",
+      "pattern": "(?i)bcdedit(?:\\.exe)?[^\\x00]{0,64}(?:recoveryenabled|bootstatuspolicy|ignoreallfailures|safeboot)",
+      "type": "regex",
+      "encoding": "both",
+      "severity": "high",
+      "tags": ["command", "boot-config", "defense-evasion", "recovery-inhibition", "cluster:recovery-inhibition"],
+      "description": "bcdedit command that disables Windows recovery or tampers with boot status, for example 'bcdedit /set {default} recoveryenabled no' or 'bcdedit /set {default} bootstatuspolicy ignoreallfailures'. Ransomware uses these to block boot-time recovery. Requires one of the tampering keywords within 64 characters of the binary name."
+    }
+  ]
+}

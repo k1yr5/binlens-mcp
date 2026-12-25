@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "binlens": {
+      "command": "binlens-mcp",
+      "args": ["serve"]
+    }
+  }
+}
