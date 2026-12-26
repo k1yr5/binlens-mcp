@@ -218,6 +218,11 @@ class RegexSafetyTests(FixtureTestCase):
         r"(a)\1",
         r"(?P<x>a)(?P=x)",
         "a{99999999999999999999}",
+        "(a+){,}$",
+        "(?:a|aa){,}$",
+        "(?:a+){,2}",
+        "a{,999999}",
+        "(?:a+){,100000}",
         "(" * 1000 + "a" + ")" * 1000,
         "a" * 3000,
     ]
@@ -280,6 +285,9 @@ class RegexSafetyTests(FixtureTestCase):
             r"\(a\+\)\+",
             r"a{2,5}?",
             r"(?:ab){2,3}",
+            r"a{,5}",
+            r"(?:ab){,3}",
+            r"(?i)x{0,12}",
             r"foo.*bar.*baz",
             r"(?i)(?<![A-Za-z0-9])_readme\.txt\b",
         ):
