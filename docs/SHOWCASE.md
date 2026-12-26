@@ -584,7 +584,7 @@ binlens diff samples/campaign_a.exe samples/campaign_b.exe
 ## Appendix — recreate the lab samples
 
 Run this from the repository root with Python 3.10+. It builds the five samples under `samples/`
-and writes `samples/beacon.yar` as UTF-8 without BOM (the YARA-lite parser rejects a BOM).
+and writes `samples/beacon.yar` as UTF-8 without BOM.
 
 ```python
 import hashlib

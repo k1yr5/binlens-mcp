@@ -342,7 +342,7 @@ rather than the label alone, use `hexdump` offsets to verify rule hits, and trea
 
 - **One-off rule:** write YARA-lite source or a structured rule object and pass it to
   `scan_yara_lite` (`binlens scan sample.bin --rules my.yar` from the CLI; the rules file must be
-  UTF-8 **without BOM**). Supported pieces: literal strings with `nocase`, `ascii`, `wide`
+  UTF-8, and a leading BOM is skipped). Supported pieces: literal strings with `nocase`, `ascii`, `wide`
   (`utf16le`); Python regexes with `i`, `m`, `s`; `meta`, `tags`; conditions using
   `any/all/none of them`, `N of them`, `$id`, `and`, `or`, `not`, parentheses, `true`, `false`.
   Keep regex repetitions bounded to avoid catastrophic backtracking.

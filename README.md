@@ -8,7 +8,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#requirements)
 [![MCP stdio](https://img.shields.io/badge/MCP-stdio%20%7C%202024--11--05-6f42c1)](#30-second-mcp-setup)
 [![Core dependencies: 0](https://img.shields.io/badge/core%20dependencies-0-success)](#requirements)
-[![Tests: 79 passing](https://img.shields.io/badge/tests-79%20passing-brightgreen)](#testing)
+[![Tests: 81 passing](https://img.shields.io/badge/tests-81%20passing-brightgreen)](#testing)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **binlens-mcp** is a zero-dependency Model Context Protocol server and CLI that lets a coding agent triage PE, ELF, and Mach-O binaries from inside the editor or terminal it already lives in. One command exposes structured tools for headers, sections, entropy, hashes, imports/exports, strings, IOCs, diffs, hexdumps, YARA-lite scans, and (with optional Capstone) disassembly. Everything runs locally on the file you point it at. No daemon, no API key, no upload.
@@ -448,7 +448,7 @@ python -m unittest discover -s tests -v
 pytest
 ```
 
-- **79 tests** (stdlib `unittest`; pytest-compatible), no network, no downloaded samples. `tests/fixtures/gen_fixtures.py` synthesizes valid PE32/PE32+, ELF32/ELF64 little-endian, ELF64 big-endian s390x, Mach-O 32-bit big-endian PowerPC, Mach-O 64-bit x86-64, a universal Mach-O with two slices, ASCII+UTF-16LE IOC blobs, and malformed inputs, byte by byte. `tests/test_hardening.py` adds regression tests for regex backtracking/parser bombs, malformed JSON-RPC lines and strict JSON, NUL paths, PE import bombs, overlapping-section entropy budgets, Mach-O symbol/load-command caps, and large-input bounds.
+- **81 tests** (stdlib `unittest`; pytest-compatible), no network, no downloaded samples. `tests/fixtures/gen_fixtures.py` synthesizes valid PE32/PE32+, ELF32/ELF64 little-endian, ELF64 big-endian s390x, Mach-O 32-bit big-endian PowerPC, Mach-O 64-bit x86-64, a universal Mach-O with two slices, ASCII+UTF-16LE IOC blobs, and malformed inputs, byte by byte. `tests/test_hardening.py` adds regression tests for regex backtracking/parser bombs, malformed JSON-RPC lines and strict JSON, NUL paths, PE import bombs, overlapping-section entropy budgets, Mach-O symbol/load-command caps, and large-input bounds.
 - **Coverage:** all parsers (PE32/PE32+, ELF 32/64 and both endiannesses, thin/fat Mach-O), every analysis tool including overlapping YARA-lite matches, regex conditions, rule errors and output caps, every CLI command in human and `--json` modes, and the MCP server round-trip over real pipes (`initialize` → `notifications/initialized` → `ping` → `tools/list` → `tools/call` for all nine tools, protocol errors, tool errors, batches, parse errors).
 - **Robustness checks** truncate each fixture at many boundaries and flip bytes, requiring parsers to either succeed or raise `BinaryFormatError` — never leak raw exceptions.
 - **`disasm`** has a deterministic fake-Capstone unit test plus an optional real-Capstone test that is skipped when the extra is not installed. The Capstone-missing path is always tested with a patched import.
@@ -472,7 +472,7 @@ If no Python is available on your machine, nothing here is verified; on Python 3
 - [x] MCP stdio server (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, batches, protocol-version echo/fallback)
 - [x] Nine tools: `triage`, `strings`, `imports`, `entropy_map`, `hexdump`, `disasm`, `ioc_extract`, `diff`, `scan_yara_lite`
 - [x] CLI with human tables and `--json` on every command
-- [x] Synthesized cross-platform fixtures, 79-test unittest suite, CI matrix, example configs and demo script
+- [x] Synthesized cross-platform fixtures, 81-test unittest suite, CI matrix, example configs and demo script
 
 **Next**
 
