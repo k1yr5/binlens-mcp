@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `scan_yara_lite` and `binlens scan --rules` accept rule text that starts with a UTF-8 BOM,
+  as written by Windows PowerShell 5.1 and some Windows editors.
+
 ## [0.1.0] - 2026-12-25
 
 First public release: static binary triage for coding agents over MCP, plus a matching CLI.

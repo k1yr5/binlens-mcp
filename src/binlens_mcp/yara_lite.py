@@ -873,6 +873,8 @@ def _build_rule(raw: dict[str, Any], index: int) -> dict[str, Any]:
 
 def _normalize_rules(rules: Any) -> list[dict[str, Any]]:
     if isinstance(rules, str):
+        if rules.startswith("\ufeff"):
+            rules = rules.lstrip("\ufeff")
         stripped = rules.strip()
         if stripped.startswith(("[", "{")):
             try:
