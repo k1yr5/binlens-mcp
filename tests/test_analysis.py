@@ -905,6 +905,65 @@ class YaraLiteTests(FixtureTestCase):
         self.assertEqual(hit["encoding"], "utf16le")
         self.assertEqual(data[hit["offset"] : hit["offset"] + hit["length"]], "wide-user@example.net".encode("utf-16-le"))
 
+    def test_hex_escapes_match_raw_bytes(self) -> None:
+        result = self.scan_temp(
+            b"\x00\x90\x00\xcc\x01\x7fA",
+            r'''
+            rule RawBytes {
+              strings:
+                $high = "\x90"
+                $pair = "\xcc\x01"
+                $low = "\x7f\x41"
+              condition:
+                all of them
+            }
+            ''',
+        )
+        rule = result["rules"][0]
+        self.assertTrue(rule["matched"])
+        self.assertEqual(rule["matched_string_ids"], ["$high", "$low", "$pair"])
+        spans = {(h["string_id"], h["offset"], h["length"], h["encoding"]) for h in rule["hits"]}
+        self.assertEqual(
+            spans,
+            {("$high", 1, 1, "ascii"), ("$pair", 3, 2, "ascii"), ("$low", 5, 2, "ascii")},
+        )
+
+        # A raw-byte escape also works in a wide literal: \x90 becomes 90 00.
+        wide = self.scan_temp(b"Q\x00\x90\x00R", r'rule WideByte { strings: $w = "\x90" wide condition: any of them }')
+        wide_rule = wide["rules"][0]
+        self.assertTrue(wide_rule["matched"])
+        self.assertEqual(
+            [(h["offset"], h["length"], h["encoding"]) for h in wide_rule["hits"]],
+            [(2, 2, "utf16le")],
+        )
+
+    def test_wide_modifier_alone_searches_utf16le_only(self) -> None:
+        result = self.scan_temp(
+            b"AB|A\x00B\x00",
+            r'''
+            rule Encodings {
+              strings:
+                $plain = "AB"
+                $wide_only = "AB" wide
+                $utf16 = "AB" utf16le
+                $both = "AB" wide ascii
+                $ascii_only = "AB" ascii
+              condition:
+                any of them
+            }
+            ''',
+        )
+        hits = result["rules"][0]["hits"]
+
+        def spans(string_id):
+            return sorted((h["offset"], h["encoding"]) for h in hits if h["string_id"] == string_id)
+
+        self.assertEqual(spans("$plain"), [(0, "ascii")])
+        self.assertEqual(spans("$wide_only"), [(3, "utf16le")])
+        self.assertEqual(spans("$utf16"), [(3, "utf16le")])
+        self.assertEqual(spans("$both"), [(0, "ascii"), (3, "utf16le")])
+        self.assertEqual(spans("$ascii_only"), [(0, "ascii")])
+
     def test_overlapping_and_regex_hits(self) -> None:
         result = self.scan_temp(b"aaaa", {"name": "Overlap", "strings": {"$a": "aa"}})
         hits = result["rules"][0]["hits"]
