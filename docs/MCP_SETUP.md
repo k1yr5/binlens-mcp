@@ -575,7 +575,6 @@ and a batch containing only notifications produces no output.
 | Server exits immediately when run by hand | Expected: it reads stdin until EOF. Run it through an MCP client or the smoke test above. |
 | Connected, but `disasm` returns `capstone_missing` | `pip install "binlens-mcp[disasm]"` (or `pip install capstone`) into the **same** Python environment the client launches. |
 | Tools return `file_not_found` for a relative path | Relative paths resolve against the server process's working directory, which your client chooses. Prefer absolute paths in agent prompts. |
-| `scan_yara_lite` reports a parse error near `\ufeffrule` | The rules file was saved as UTF-8 **with BOM** (common with Windows PowerShell 5.1 `Set-Content -Encoding utf8`). Re-save as UTF-8 without BOM or ASCII. |
 | OpenCode shows no tools | Confirm the entry is under `mcp.servers` (V2 shape), not directly under `mcp`, and check `opencode mcp list`. |
 | Edited config is ignored | Claude Code and Cursor read MCP config at startup — reload/restart them. OpenCode V2 reloads config live; use `/reload` if it does not. |
 

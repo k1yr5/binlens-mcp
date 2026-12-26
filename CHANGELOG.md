@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- YARA-lite string literals now match the raw byte for `\xNN` escapes at or above `0x80`
+  (they were UTF-8 encoded as U+0080..U+00FF before, so `$a = "\x90"` never matched byte `90`).
+  `wide`/`utf16le` on its own now searches UTF-16LE only unless `ascii` is also listed, matching
+  YARA and the structured `wide: true, ascii: false` fields.
 - `scan_yara_lite` and `binlens scan --rules` accept rule text that starts with a UTF-8 BOM,
   as written by Windows PowerShell 5.1 and some Windows editors.
 - The regex safety scanner now recognises `{,n}` and `{,}` repetition counts. Python's `re`
