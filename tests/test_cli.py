@@ -352,6 +352,12 @@ class CliTestCase(FixtureTestCase):
             proc = self.run_cli("scan", pe, "--rules", bad_rules, "--json", expect=1)
             self.assertEqual(json.loads(proc.stdout)["error"]["code"], "invalid_argument")
 
+            bom_rules = Path(tmp) / "bom.yar"
+            bom_rules.write_text(rules_text, encoding="utf-8-sig")
+            bom_payload = self.run_json("scan", pe, "--rules", bom_rules)
+            self.assertEqual(bom_payload["matched_rule_count"], 1)
+            self.assertTrue(bom_payload["rules"][0]["matched"])
+
             missing = self.run_cli("scan", pe, "--rules", Path(tmp) / "missing.yar", "--json", expect=1)
             self.assertEqual(json.loads(missing.stdout)["error"]["code"], "file_not_found")
 
