@@ -11,6 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `scan_yara_lite` and `binlens scan --rules` accept rule text that starts with a UTF-8 BOM,
   as written by Windows PowerShell 5.1 and some Windows editors.
+- The regex safety scanner now recognises `{,n}` and `{,}` repetition counts. Python's `re`
+  reads both as quantifiers (0 to n, 0 to unbounded), but the scanner only matched `{m,n}`
+  with a minimum, so nested or unbounded patterns written that way (`(a+){,}`, `a{,999999}`)
+  passed validation and compiled. They are rejected like `(a+)+` now.
 
 ## [0.1.0] - 2026-12-25
 

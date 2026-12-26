@@ -25,7 +25,9 @@ MAX_REGEX_REPEAT = 1024
 MAX_REGEX_REPEAT_DIGITS = 6
 HEAVY_REPEAT_THRESHOLD = 512
 
-_QUANTIFIER_RE = re.compile(r"\{(\d+)(?:,(\d*))?\}")
+# Python's re also reads {,n} and {,} as quantifiers (0 to n, 0 to unbounded),
+# so the minimum count is optional once a comma is present.
+_QUANTIFIER_RE = re.compile(r"\{(\d*)(?:,(\d*))?\}")
 
 
 class RegexSafetyError(ValueError):
@@ -214,11 +216,12 @@ def validate_regex_safety(pattern: str) -> None:
                 qend += 1
         elif c == "{":
             qm = _QUANTIFIER_RE.match(pattern, i)
-            if qm:
+            # "{}" is a literal in re, only a digit or a comma makes it a quantifier.
+            if qm and (qm.group(1) or qm.group(2) is not None):
                 low_s, high_s = qm.group(1), qm.group(2)
                 if len(low_s) > MAX_REGEX_REPEAT_DIGITS or (high_s and len(high_s) > MAX_REGEX_REPEAT_DIGITS):
                     _fail("repetition count in regex is too large")
-                low = int(low_s)
+                low = int(low_s) if low_s else 0
                 if high_s is None:
                     high: int | None = low
                 elif high_s == "":
