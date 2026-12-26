@@ -20,10 +20,13 @@ Two input forms are accepted:
    value/object), and ``condition`` (default ``"any of them"``).
 
 Supported modifiers for literal strings: ``nocase``, ``ascii``, ``wide`` (or
-``utf16le``). Supported for regex: ``i``/``nocase``, ``m``/``multiline``,
-``s``/``dotall``. Conditions support ``any/all/none of them``, ``N of them``,
-``$id`` references, ``and``, ``or``, ``not``, parentheses, ``true`` and
-``false``. Matches include byte offsets into the original file.
+``utf16le``). As in YARA, a literal with only ``wide`` searches UTF-16LE and
+not ASCII; add ``ascii`` to search both encodings, and ``\\xNN`` escapes inside
+string literals stand for raw bytes. Supported for regex: ``i``/``nocase``,
+``m``/``multiline``, ``s``/``dotall``. Conditions support ``any/all/none of
+them``, ``N of them``, ``$id`` references, ``and``, ``or``, ``not``,
+parentheses, ``true`` and ``false``. Matches include byte offsets into the
+original file.
 """
 
 from __future__ import annotations
@@ -171,7 +174,15 @@ def _find_matching_brace(src: str, brace_index: int) -> int:
     return -1
 
 
-def _unescape_literal(raw: str, rule_name: str) -> str:
+def _unescape_literal(raw: str, rule_name: str, *, raw_high_bytes: bool = False) -> str:
+    """Unescape a YARA-lite quoted literal.
+
+    With ``raw_high_bytes`` (string patterns), ``\\xNN`` escapes for NN >= 0x80
+    are kept as surrogate-escaped code points (U+DC80..U+DCFF) so the literal
+    encoders can emit the original raw byte. Meta values keep plain text
+    semantics instead.
+    """
+
     out: list[str] = []
     i = 0
     n = len(raw)
@@ -194,7 +205,11 @@ def _unescape_literal(raw: str, rule_name: str) -> str:
                 raise InvalidArgument(
                     f"Rule {rule_name!r}: \\x escape needs two hex digits", details={"rule": rule_name}
                 )
-            out.append(chr(int(hex_digits, 16)))
+            code = int(hex_digits, 16)
+            if raw_high_bytes and code >= 0x80:
+                out.append(chr(0xDC00 + code))
+            else:
+                out.append(chr(code))
             i += 4
         else:
             raise InvalidArgument(
@@ -214,11 +229,11 @@ def _parse_dsl_pattern(line: str, rule_name: str) -> dict[str, Any]:
     pid, literal, regex_body, regex_flags, modifiers_text = m.groups()
     modifiers = modifiers_text.split()
     if literal is not None:
-        value = _unescape_literal(literal, rule_name)
+        value = _unescape_literal(literal, rule_name, raw_high_bytes=True)
         kind = "string"
         nocase = False
         wide = False
-        ascii_mode = True
+        has_ascii_modifier = False
         for mod in modifiers:
             low = mod.lower()
             if low == "nocase":
@@ -226,12 +241,16 @@ def _parse_dsl_pattern(line: str, rule_name: str) -> dict[str, Any]:
             elif low == "wide" or low == "utf16le":
                 wide = True
             elif low == "ascii":
-                ascii_mode = True
+                has_ascii_modifier = True
             else:
                 raise InvalidArgument(
                     f"Rule {rule_name!r}: unsupported string modifier {mod!r}",
                     details={"rule": rule_name, "modifier": mod},
                 )
+        # YARA semantics: plain literals search ASCII only, and `wide` replaces
+        # ASCII unless `ascii` is listed as well. Previously `ascii` was a no-op
+        # and `wide` alone searched both encodings.
+        ascii_mode = has_ascii_modifier or not wide
         return {
             "id": pid,
             "type": kind,
@@ -924,6 +943,26 @@ def _preview_bytes(data: bytes, offset: int, length: int, encoding: str) -> str:
     return text
 
 
+def _encode_ascii_literal(value: str) -> bytes:
+    """UTF-8 bytes for literal text; surrogate-escaped code points become raw bytes."""
+
+    return value.encode("utf-8", errors="surrogateescape")
+
+
+def _encode_wide_literal(value: str) -> bytes:
+    """UTF-16LE bytes for literal text; a raw-byte escape ``\\xNN`` becomes ``NN 00``."""
+
+    out = bytearray()
+    for ch in value:
+        code = ord(ch)
+        if 0xDC80 <= code <= 0xDCFF:
+            out.append(code - 0xDC00)
+            out.append(0)
+        else:
+            out.extend(ch.encode("utf-16-le"))
+    return bytes(out)
+
+
 def _find_literal_hits(
     haystack: bytes,
     needle: bytes,
@@ -993,7 +1032,7 @@ def _search_pattern(
     raw_hits: list[tuple[int, int, str]] = []
     truncated = False
     if pat["ascii"]:
-        needle = value.encode("utf-8")
+        needle = _encode_ascii_literal(value)
         hay = lower_data if pat["nocase"] and lower_data is not None else data
         if pat["nocase"]:
             needle = needle.lower()
@@ -1001,7 +1040,7 @@ def _search_pattern(
         raw_hits.extend(h)
         truncated = truncated or trunc
     if pat["wide"]:
-        needle = value.encode("utf-16-le")
+        needle = _encode_wide_literal(value)
         hay = lower_data if pat["nocase"] and lower_data is not None else data
         if pat["nocase"]:
             needle = needle.lower()
